@@ -80,11 +80,16 @@ No necesita instalar nada: son archivos estáticos.
 
 ## Pendientes
 
-1. **Validar mejor el JSON al importar.** Hoy, si el archivo viene mal armado (una coma de más, un campo con otro nombre, cantidades que no son números), la página no siempre avisa qué está mal, y el mazo puede no agregarse a uno existente sin explicar por qué. Falta:
-   - decir en qué línea o en qué carta está el error;
-   - avisar qué campos no reconoció y qué cartas no encontró;
-   - explicar por qué un mazo no aparece en “Agregar a un mazo que ya tengo” (por ejemplo, porque pasaría de 60 cartas).
-2. **Seguir explorando** ideas y mejoras nuevas.
+1. **Seguir explorando** ideas y mejoras nuevas.
+
+### Hecho
+
+- **Validar el JSON al importar.** Antes de agregar nada, Importar revisa el archivo y dice qué pasa:
+  - Si el JSON está roto, dice en qué línea y columna, señala el lugar y da una pista (falta una coma, sobra una coma, falta cerrar con `}`, comillas simples…).
+  - Arregla solo los errores comunes (comillas curvas “ ”, comas de más o de menos, campos sin comillas) y avisa qué cambió.
+  - Avisa por carta: campos que no reconoce (con sugerencia, por ejemplo “¿quisiste decir *cantidad*?”), cartas sin nombre, números mal escritos, “tengo” mayor que “necesito”, cartas que no encontró, repetidas, más de 4 copias o un mazo de más de 60.
+  - Acepta números escritos con letra (“dos”, “four”).
+  - En “Agregar a un mazo que ya tengo”, los mazos donde no caben las cartas salen apagados, con la cuenta de por qué (por ejemplo, 60 + 13 = 73).
 
 ## De dónde salen los datos
 

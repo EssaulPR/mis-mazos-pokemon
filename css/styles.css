@@ -204,3 +204,21 @@ h1{font-size:1.2rem}
 .empty-deck h3{margin-top:6px}
 .empty-deck p{margin:0 0 10px;color:var(--muted)}
 .w-ico.big{width:56px;height:56px;font-size:1.8rem;background:var(--bg);border-radius:16px}
+
+/* avisos al importar */
+.imp-error{border:1px solid var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--panel));border-radius:10px;padding:10px 12px;margin:10px 0 0;font-size:.88rem}
+.imp-error b{color:var(--bad)}
+.imp-error p{margin:6px 0 0}
+.imp-error .muted{color:var(--muted);font-size:.82rem}
+.imp-error pre{margin:8px 0 0;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:auto;font-size:.8rem;line-height:1.35}
+.imp-issues{margin:4px 0 10px;font-size:.84rem;border-radius:10px;padding:8px 12px;background:color-mix(in srgb,var(--warn) 12%,var(--panel));border:1px solid color-mix(in srgb,var(--warn) 35%,transparent)}
+.imp-issues.err{background:color-mix(in srgb,var(--bad) 9%,var(--panel));border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
+.imp-issues.info{background:var(--panel);border-color:var(--line)}
+.imp-issues.global{margin-top:10px}
+.imp-issues summary{cursor:pointer;font-weight:600}
+.imp-issues ul{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.imp-issues li{display:flex;gap:6px;align-items:flex-start}
+.imp-issues li.error{color:var(--bad)}
+.imp-issues li.info{color:var(--muted)}
+.pill.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad);border-color:transparent}
+.fit-hint{margin:-2px 0 8px;font-size:.8rem}
