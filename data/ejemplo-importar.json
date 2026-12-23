@@ -1,0 +1,35 @@
+{
+  "mazo": "Mi mazo de ejemplo",
+  "notas": "Pikachu ex llena la banca y Mew ex copia sus ataques",
+  "cartas": [
+    {
+      "nombre": "Pikachu ex",
+      "numero": "053",
+      "necesito": 3,
+      "tengo": 1
+    },
+    {
+      "nombre": "Mew ex",
+      "numero": "066",
+      "necesito": 2,
+      "tengo": 2
+    },
+    {
+      "nombre": "Ultra Ball",
+      "necesito": 4,
+      "tengo": 0
+    },
+    {
+      "nombre": "Nest Ball",
+      "set": "Scarlet & Violet",
+      "necesito": 4,
+      "tengo": 2,
+      "nota": "Pone un Pokémon Básico en la banca"
+    },
+    {
+      "nombre": "Basic Lightning Energy",
+      "necesito": 8,
+      "tengo": 5
+    }
+  ]
+}

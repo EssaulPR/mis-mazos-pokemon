@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis Mazos Pokémon</title>
+<meta name="description" content="Arma tus mazos de Pokémon TCG, marca las cartas que ya tienes y mira cuánto te falta, con precios actualizados.">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1 data-i18n="title">Mis Mazos Pokémon</h1>
+      <p class="sub" id="rateInfo" data-i18n="rateLoading">Cargando tipo de cambio…</p>
+    </div>
+  </div>
+  <nav class="actions">
+    <div class="lang" role="group" data-i18n-aria="langTitle" aria-label="Idioma">
+      <button type="button" data-lang="es">ES</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+    <button class="btn" id="btnPrices" data-i18n="btnPrices" data-i18n-title="btnPricesTitle">↻ Actualizar precios</button>
+    <button class="btn" id="btnImport" data-i18n="btnImport">Importar</button>
+    <button class="btn" id="btnExport" data-i18n="btnExport">Exportar JSON</button>
+    <button class="btn" id="btnFile" data-i18n="btnFile" data-i18n-title="btnFileTitle">Archivo JSON</button>
+  </nav>
+</header>
+
+<div class="layout">
+  <aside class="side">
+    <div class="side-head">
+      <h2 data-i18n="myDecks">Mis mazos</h2>
+      <button class="btn primary sm" id="btnNewDeck" data-i18n="newDeck">+ Nuevo</button>
+    </div>
+    <ul id="deckList" class="deck-list"></ul>
+    <button class="btn ghost wide" id="btnShopping" data-i18n="shopping">🛒 Lista de compras</button>
+    <p class="save-state" id="saveState"></p>
+  </aside>
+
+  <main id="main" class="main"></main>
+</div>
+
+<!-- Buscar carta -->
+<dialog id="dlgSearch" class="dlg wide-dlg">
+  <form method="dialog" class="dlg-head">
+    <h3 id="searchTitle"></h3>
+    <button class="x" value="cancel" data-i18n-aria="close" aria-label="Cerrar">×</button>
+  </form>
+  <div class="search-bar">
+    <input id="searchInput" type="search" data-i18n-ph="searchPh" autocomplete="off">
+    <button class="btn primary" id="searchGo" data-i18n="searchBtn">Buscar</button>
+  </div>
+  <p class="hint" id="searchHint" data-i18n-html="searchHintHtml"></p>
+  <div id="searchResults" class="results"></div>
+  <div class="dlg-foot">
+    <button class="btn ghost" id="btnManual" data-i18n="manualBtn">Agregar sin buscar (a mano)</button>
+    <button class="btn" id="searchMore" data-i18n="more" hidden>Ver más</button>
+  </div>
+</dialog>
+
+<!-- Editar carta -->
+<dialog id="dlgCard" class="dlg">
+  <form method="dialog" class="dlg-head">
+    <h3 id="cardTitle" data-i18n="cardTitle">Carta</h3>
+    <button class="x" value="cancel" data-i18n-aria="close" aria-label="Cerrar">×</button>
+  </form>
+  <form id="cardForm" class="card-form">
+    <div class="card-form-grid">
+      <div class="big-img" id="cardBigImg"></div>
+      <div class="fields">
+        <label><span data-i18n="fName">Nombre</span> <input name="name" required></label>
+        <div class="row2">
+          <label><span data-i18n="fSet">Set</span> <input name="set"></label>
+          <label><span data-i18n="fNumber">Número</span> <input name="number" placeholder="066"></label>
+        </div>
+        <div class="row2">
+          <label><span data-i18n="fQty">Necesitas</span> <input name="qty" type="number" min="1" max="60" required></label>
+          <label><span data-i18n="fHave">Ya tienes</span> <input name="have" type="number" min="0" max="60"></label>
+        </div>
+        <div class="row2">
+          <label><span data-i18n="fType">Tipo</span>
+            <select name="category">
+              <option value="pokemon" data-i18n="cat.pokemon">Pokémon</option>
+              <option value="trainer" data-i18n="cat.trainer">Entrenador</option>
+              <option value="energy" data-i18n="cat.energy">Energía</option>
+            </select>
+          </label>
+          <label><span data-i18n="fVariant">Versión de precio</span> <select name="variant"></select></label>
+        </div>
+        <label><span data-i18n="fManual">Precio a mano (MXN, opcional)</span> <input name="manualPrice" type="number" min="0" step="0.01" data-i18n-ph="fManualPh"></label>
+        <label><span data-i18n="fNote">Nota</span> <input name="note" data-i18n-ph="fNotePh"></label>
+        <p class="hint" id="cardPriceInfo"></p>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn danger" id="cardDelete" data-i18n="delFromDeck">Quitar del mazo</button>
+      <button type="button" class="btn ghost" id="cardSwap" data-i18n="swapVersion">Cambiar versión</button>
+      <span class="grow"></span>
+      <button type="submit" class="btn primary" id="cardSave" data-i18n="save">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Importar -->
+<dialog id="dlgImport" class="dlg wide-dlg">
+  <form method="dialog" class="dlg-head">
+    <h3 data-i18n="importTitle">Importar</h3>
+    <button class="x" value="cancel" data-i18n-aria="close" aria-label="Cerrar">×</button>
+  </form>
+  <div id="importStep1">
+    <label class="drop" id="dropZone">
+      <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
+      <strong data-i18n="dropStrong">Suelta aquí tu archivo .json</strong>
+      <span data-i18n="dropSpan">o haz clic para elegirlo</span>
+    </label>
+    <p class="hint" data-i18n-html="importHintHtml"></p>
+    <div class="ex-btns">
+      <span data-i18n="exHelp">¿No sabes cómo va?</span>
+      <button type="button" class="btn sm" id="exJson" data-i18n="exJson">Pegar ejemplo JSON</button>
+      <button type="button" class="btn sm" id="exList" data-i18n="exList">Pegar ejemplo de lista</button>
+      <button type="button" class="btn sm ghost" id="exDownload" data-i18n="exDownload">Descargar ejemplo .json</button>
+    </div>
+    <textarea id="importText" rows="7" data-i18n-ph="importPh"></textarea>
+    <div class="dlg-foot"><span class="grow"></span><button class="btn primary" id="importRead" data-i18n="readBtn">Ver qué trae</button></div>
+  </div>
+  <div id="importStep2" hidden>
+    <div id="importPreview"></div>
+    <div class="dlg-foot">
+      <button class="btn ghost" id="importBack" data-i18n="back">← Atrás</button>
+      <span class="grow"></span>
+      <button class="btn primary" id="importApply" data-i18n="importBtn">Importar</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Ver carta grande -->
+<dialog id="dlgZoom" class="dlg zoom">
+  <form method="dialog"><button class="x" value="cancel" data-i18n-aria="close" aria-label="Cerrar">×</button></form>
+  <img id="zoomImg" alt="">
+  <p id="zoomCap"></p>
+</dialog>
+
+<!-- Preguntas -->
+<dialog id="dlgAsk" class="dlg ask">
+  <div class="ask-body">
+    <h3 id="askTitle"></h3>
+    <p id="askText"></p>
+    <input id="askInput" autocomplete="off">
+  </div>
+  <div class="dlg-foot" id="askButtons"></div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/ejemplo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

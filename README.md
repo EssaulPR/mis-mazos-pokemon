@@ -1,0 +1,94 @@
+# Mis Mazos Pokémon
+
+Página para armar mazos de Pokémon TCG, marcar las cartas que ya tienes y ver cuánto te falta, con fotos y precios en pesos mexicanos.
+
+## Qué hace
+
+- **Varios mazos**: crea, duplica, renombra y borra mazos. Cada uno muestra cuántas cartas tienes, cuántas faltan, cuánto cuesta lo que falta y cuánto vale el mazo completo.
+- **Buscador con fotos**: escribe el nombre en inglés (puedes agregar el número, por ejemplo `Pikachu 029`) y elige la carta viendo su imagen.
+- **Contador por carta**: con los botones − y + marcas cuántas ya tienes. Toca la foto para verla en grande.
+- **Precios que se actualizan solos**: se revisan cada 24 horas, o cuando presionas “↻ Actualizar precios”. Se usa el precio de mercado de TCGplayer (en dólares) convertido a pesos con el tipo de cambio del día. Si una carta no tiene precio, puedes ponerlo a mano.
+- **Avisos de reglas**: te avisa si el mazo no tiene 60 cartas o si pasas de 4 copias con el mismo nombre (las Energías básicas no cuentan).
+- **Lista de compras**: lo que te falta separado por mazo (toca uno para ver el detalle), el total de todos y el valor aproximado de cada mazo.
+- **Español / English**: con los botones ES y EN de arriba cada quien elige el idioma, y se queda guardado. Los textos están en `js/i18n.js`; para agregar otro idioma, copia el bloque `en` y tradúcelo.
+- **Guardar e importar en JSON**:
+  - Todo se guarda solo en el navegador.
+  - **Exportar JSON** descarga todos tus mazos; **Exportar este mazo** descarga solo uno.
+  - **Importar** acepta un `.json` de esta página o una lista en texto, y antes de guardar te enseña qué tienes y qué te falta de cada mazo.
+  - **Archivo JSON** (Chrome y Edge de computadora) guarda cada cambio directo en un archivo `.json` de tu computadora.
+
+## Formato de lista en texto
+
+Una carta por línea. Para decir cuántas tienes, usa `tengo/necesito`:
+
+```
+4 Ultra Ball MEG 131
+2/4 Poké Pad 126
+1/2 Mew ex 066
+8 Basic Lightning Energy
+```
+
+Las líneas como `Pokémon: 21` o `Trainer: 25` se ignoran.
+
+## Formato del JSON para importar
+
+Solo necesitas el nombre del mazo y, por carta, el nombre en inglés y cuántas necesitas y tienes. La página busca sola el set, el tipo, la foto y el precio.
+
+```json
+{
+  "mazo": "Mi mazo de ejemplo",
+  "notas": "Pikachu ex llena la banca",
+  "cartas": [
+    { "nombre": "Pikachu ex", "numero": "053", "necesito": 3, "tengo": 1 },
+    { "nombre": "Ultra Ball", "necesito": 4, "tengo": 0 },
+    { "nombre": "Nest Ball", "set": "Scarlet & Violet", "necesito": 4, "tengo": 2, "nota": "Pone un Básico en la banca" },
+    { "nombre": "Basic Lightning Energy", "necesito": 8, "tengo": 5 }
+  ]
+}
+```
+
+| Campo | ¿Obligatorio? | Para qué |
+|---|---|---|
+| `mazo` | Sí | Nombre del mazo |
+| `notas` | No | Lo que quieras recordar del mazo |
+| `cartas` | Sí | La lista de cartas |
+| `nombre` | Sí | Nombre de la carta en inglés, como viene impreso |
+| `numero` | No | El número de abajo (`053` o `053/128`). Ayuda a elegir la versión exacta |
+| `set` | No | Nombre del set, si hay varias versiones con el mismo número |
+| `necesito` | No (1) | Cuántas copias lleva el mazo |
+| `tengo` | No (0) | Cuántas ya tienes |
+| `nota` | No | Nota de la carta |
+| `precio` | No | Precio fijo en MXN si no quieres el automático |
+
+- También acepta los mismos campos en inglés: `deck`, `notes`, `cards`, `name`, `number`, `set`, `need`, `have`, `note`, `price`.
+- Para varios mazos en un archivo: `{ "mazos": [ {...}, {...} ] }`.
+- El archivo que descarga “Exportar JSON” trae más datos (fotos, precios guardados) y también se puede importar.
+
+Ejemplos listos para importar:
+
+- `data/ejemplo-importar.json`: el ejemplo sencillo de arriba. También está en el botón “Pegar ejemplo JSON” de Importar.
+- `data/desfile-de-pikachu.json`: el mazo Desfile de Pikachu completo, de 60 cartas.
+
+## Cómo usarla
+
+No necesita instalar nada: son archivos estáticos.
+
+- **En GitHub Pages**: en el repositorio entra a *Settings → Pages*, elige la rama `main` y la carpeta `/ (root)`. Quedará en `https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/`.
+- **En tu computadora**: abre `index.html` en el navegador, o mejor sirve la carpeta con `python -m http.server` y entra a `http://localhost:8000`.
+
+## Pendientes
+
+1. **Validar mejor el JSON al importar.** Hoy, si el archivo viene mal armado (una coma de más, un campo con otro nombre, cantidades que no son números), la página no siempre avisa qué está mal, y el mazo puede no agregarse a uno existente sin explicar por qué. Falta:
+   - decir en qué línea o en qué carta está el error;
+   - avisar qué campos no reconoció y qué cartas no encontró;
+   - explicar por qué un mazo no aparece en “Agregar a un mazo que ya tengo” (por ejemplo, porque pasaría de 60 cartas).
+2. **Seguir explorando** ideas y mejoras nuevas.
+
+## De dónde salen los datos
+
+- Cartas, fotos y precios: [TCGdex](https://tcgdex.dev), una API gratuita y abierta. Sus precios vienen de TCGplayer (USD) y Cardmarket (EUR).
+- Tipo de cambio: [ExchangeRate-API](https://www.exchangerate-api.com) (`open.er-api.com`).
+
+Los precios son de referencia: en tiendas de México pueden variar. Algunas promos todavía no tienen foto en TCGdex.
+
+Pokémon y sus nombres son marcas de Nintendo, Creatures y Game Freak. Este proyecto no está afiliado a ellos.
