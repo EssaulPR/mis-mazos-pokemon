@@ -6,7 +6,7 @@ window.EJEMPLO = {
  "decks": [
   {
    "id": "desfile-de-pikachu",
-   "name": "Desfile de Pikachu",
+   "name": "Ejemplo: Desfile de Pikachu",
    "notes": "Pikachu ex llena la Banca con Pika-Pika Parade y Espeon ex pega 30 por cada Pokémon en juego. Mew ex copia ataques de la Banca.",
    "createdAt": "2026-12-23T05:28:23+00:00",
    "updatedAt": "2026-12-23T05:28:23+00:00",
@@ -51,7 +51,7 @@ window.EJEMPLO = {
      "qty": 1,
      "have": 1,
      "image": null,
-     "note": "Promo de tu caja Día"
+     "note": "Promo"
     },
     {
      "uid": "c4",
@@ -65,7 +65,7 @@ window.EJEMPLO = {
      "qty": 1,
      "have": 1,
      "image": null,
-     "note": "Promo de tu caja Día · ataque Solar Beatdown"
+     "note": "Promo · ataque Solar Beatdown"
     },
     {
      "uid": "c5",
@@ -79,7 +79,7 @@ window.EJEMPLO = {
      "qty": 2,
      "have": 1,
      "image": "https://assets.tcgdex.net/en/me/30th/066",
-     "note": "Tienes 1; la otra se la quedó tu hermano"
+     "note": "Copia ataques de la Banca"
     },
     {
      "uid": "c6",

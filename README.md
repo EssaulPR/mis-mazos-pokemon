@@ -69,7 +69,7 @@ Solo necesitas el nombre del mazo y, por carta, el nombre en inglés y cuántas 
 Ejemplos listos para importar:
 
 - `data/ejemplo-importar.json`: el ejemplo sencillo de arriba. También está en el botón “Pegar ejemplo JSON” de Importar.
-- `data/desfile-de-pikachu.json`: el mazo Desfile de Pikachu completo, de 60 cartas.
+- `data/desfile-de-pikachu.json`: el mazo de ejemplo (“Ejemplo: Desfile de Pikachu”) completo, de 60 cartas.
 
 ## Cómo usarla
 
