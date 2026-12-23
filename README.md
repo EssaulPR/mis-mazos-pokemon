@@ -2,6 +2,8 @@
 
 Página para armar mazos de Pokémon TCG, marcar las cartas que ya tienes y ver cuánto te falta, con fotos y precios en pesos mexicanos.
 
+**Úsala aquí:** https://essaulpr.github.io/mis-mazos-pokemon/
+
 ## Qué hace
 
 - **Varios mazos**: crea, duplica, renombra y borra mazos. Cada uno muestra cuántas cartas tienes, cuántas faltan, cuánto cuesta lo que falta y cuánto vale el mazo completo.
