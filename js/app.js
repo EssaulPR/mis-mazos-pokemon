@@ -182,10 +182,12 @@ async function refreshPrices(force) {
   const all = db.decks.flatMap(d => d.cards).filter(c => c.id);
   const stale = all.filter(c => force || !c.price || Date.now() - (c.price.fetched || 0) > PRICE_MAX_AGE);
   const ids = [...new Set(stale.map(c => c.id))];
-  if (!ids.length) { if (force) toast(t("pricesUpToDate")); return; }
+  if (!ids.length) { if (force) { Captura.close(); $("#btnPrices").disabled = false; toast(t("pricesUpToDate")); } return; }
   refreshing = true;
   $("#btnPrices").disabled = true;
   if (force) detailCache.clear();
+  Captura.start(force, t("updatingPrices", { d: 0, n: ids.length }), t("catchHide"));
+  Captura.step(0, t("updatingPrices", { d: 0, n: ids.length }));
   let done = 0, fail = 0;
   await pool(ids, 5, async id => {
     try {
@@ -193,13 +195,15 @@ async function refreshPrices(force) {
       for (const c of all.filter(c => c.id === id)) c.price = priceFromDetail(d, c.price?.variant || c.variant);
     } catch { fail++; }
     done++;
-    toast(t("updatingPrices", { d: done, n: ids.length }), 0);
+    Captura.step(done / ids.length, t("updatingPrices", { d: done, n: ids.length }));
   });
   refreshing = false;
   $("#btnPrices").disabled = false;
   save();
   render();
-  toast(fail ? t("pricesFail", { f: fail }) : t("pricesDone", { n: ids.length }));
+  const ok = fail < ids.length;
+  Captura.end(ok, t(ok ? "caught" : "fled"));
+  toast(!ok ? t("pricesAllFail") : fail ? t("pricesFail", { f: fail }) : t("pricesDone", { n: ids.length }));
 }
 
 /* ---------- sets (nombres y totales) ---------- */
@@ -641,7 +645,7 @@ async function runSearch() {
   const q = $("#searchInput").value;
   if (!q.trim()) return;
   const { name, num } = parseQuery(q);
-  $("#searchResults").innerHTML = `<p class="hint">${t("searching")}</p>`;
+  $("#searchResults").innerHTML = Captura.html(t("searching"));
   $("#searchMore").hidden = true;
   try {
     await setsReady;
@@ -1049,7 +1053,10 @@ async function readImport(fileName) {
   if (todo.length) {
     showPreview(true);
     let i = 0;
-    await completeCards(todo, () => { $("#importPreview").querySelector(".loading").textContent = t("lookingUpN", { i: ++i, n: todo.length }); });
+    const cap = $("#importPreview").querySelector(".cap");
+    await completeCards(todo, () => { i++; Captura.progress(cap, i / todo.length, t("lookingUpN", { i, n: todo.length })); });
+    const ok = todo.some(c => !c._net);
+    await Captura.finish(cap, ok, t(ok ? "caught" : "fled"));
   }
   pending.forEach((d, i) => { if (d.cards.length) checkDeck(d, pendingIssues[i]); else if (!pendingIssues[i].some(x => x.level === "error")) issue(pendingIssues[i], "error", "vNoValidCards"); });
   showPreview();
@@ -1088,7 +1095,7 @@ const miniImg = c => c.image ? `<img class="tiny" loading="lazy" src="${esc(c.im
 function showPreview(loading) {
   $("#importStep1").hidden = true; $("#importStep2").hidden = false;
   $("#importApply").disabled = !!loading;
-  if (loading) { $("#importPreview").innerHTML = `<p class="hint loading">${t("lookingUp")}</p>`; return; }
+  if (loading) { $("#importPreview").innerHTML = Captura.html(t("lookingUp")); return; }
   const issuesHtml = (list, cls = "") => {
     if (!list.length) return "";
     const hasErr = list.some(x => x.level === "error"), hasWarn = list.some(x => x.level === "warn");
@@ -1167,7 +1174,12 @@ $("#importApply").onclick = () => {
 
 /* ---------- exportar ---------- */
 $("#btnExport").onclick = () => download(`mis-mazos-${today()}.json`, exportData(db.decks));
-$("#btnPrices").onclick = async () => { await loadRates(true); refreshPrices(true); };
+$("#btnPrices").onclick = async () => {
+  $("#btnPrices").disabled = true;
+  Captura.start(true, t("rateLoading"), t("catchHide"));
+  await loadRates(true);
+  refreshPrices(true);
+};
 
 /* ---------- archivo JSON vinculado (Chrome / Edge) ---------- */
 const FS_OK = "showSaveFilePicker" in window;
