@@ -1,6 +1,5 @@
-/* Animación de carga: una criatura (dibujo original, "Lumbo") se va pintando
- * de abajo hacia arriba mientras le lanzan una cápsula,
- * y al terminar queda capturada (o se escapa, si la carga falló por completo).
+/* Animación de carga: una cápsula (dibujo original) tiembla mientras se pinta de abajo hacia arriba,
+ * y al terminar se cierra con estrellas (o se abre, si la carga falló por completo).
  * Todo es SVG + CSS (css/styles.css, sección "captura"): no descarga nada.
  *
  *   Captura.html(texto)               HTML para ponerlo dentro de otra parte (buscador, importar)
@@ -9,23 +8,7 @@
  *   Captura.start(grande, texto)      la muestra encima de la página (grande) o en la esquina
  */
 window.Captura = (() => {
-  const MON = `
-    <g stroke="#2b1d4a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M138 160 C176 164 188 136 170 112" fill="none" stroke-width="16"/>
-      <path d="M138 160 C176 164 188 136 170 112" fill="none" stroke="#8a63d8" stroke-width="9"/>
-      <path d="M168 76 L175 92 L192 94 L179 106 L183 123 L168 114 L153 123 L157 106 L144 94 L161 92Z" fill="#5fe0c8"/>
-      <path d="M58 62 C26 58 10 88 18 124 C22 138 38 138 42 124 C46 106 52 96 66 88Z M134 62 C152 56 160 60 164 70 C150 72 142 80 128 88Z" fill="#6a45b8"/>
-      <ellipse cx="74" cy="186" rx="20" ry="10" fill="#6a45b8"/><ellipse cx="120" cy="186" rx="20" ry="10" fill="#6a45b8"/>
-      <path d="M97 40 C146 40 158 84 152 122 C148 166 130 184 97 184 C64 184 46 166 42 122 C36 84 48 40 97 40Z" fill="#8a63d8"/>
-      <path d="M97 122 C124 122 130 142 124 160 C118 176 76 176 70 160 C64 142 70 122 97 122Z" fill="#e4d8ff" stroke="none"/>
-      <path d="M97 42 C92 28 98 16 112 12 C110 22 114 32 104 42Z" fill="#5fe0c8"/>
-      <path d="M88 110 Q97 119 106 110" fill="none"/>
-    </g>
-    <path d="M106 54 A11 11 0 1 0 106 72 A14 14 0 0 1 106 54Z" fill="#5fe0c8"/>
-    <ellipse cx="73" cy="92" rx="10" ry="12" fill="#2b1d4a"/><circle cx="77" cy="87" r="4" fill="#fff"/>
-    <ellipse cx="121" cy="92" rx="10" ry="12" fill="#2b1d4a"/><circle cx="125" cy="87" r="4" fill="#fff"/>`;
-  const svg = cls => `<svg class="${cls}" viewBox="0 0 200 200">${MON}</svg>`;
-  const BALL = `<svg viewBox="-24 -24 48 48">
+  const ball = cls => `<svg class="${cls}" viewBox="-24 -24 48 48">
       <path class="cap-low" d="M-21 0 L-12 19 H12 L21 0Z" fill="#20335c" stroke="#101a30" stroke-width="3" stroke-linejoin="round"/>
       <g class="cap-top"><path d="M-21 0 L-12 -19 H12 L21 0Z" fill="#ff9f2e" stroke="#101a30" stroke-width="3" stroke-linejoin="round"/></g>
       <path class="cap-btn" d="M0 -8 L8 0 L0 8 L-8 0Z" fill="#c9f5ec" stroke="#101a30" stroke-width="3" stroke-linejoin="round"/>
@@ -35,8 +18,7 @@ window.Captura = (() => {
 
   const html = text => `<div class="cap wait">
     <div class="cap-stage" aria-hidden="true">
-      <div class="cap-mon">${svg("cap-gray")}${svg("cap-color")}</div>
-      <div class="cap-ball">${BALL}</div>
+      <div class="cap-ball">${ball("cap-gray")}${ball("cap-color")}</div>
       <div class="cap-stars"><i>★</i><i>★</i><i>★</i></div>
     </div>
     <p class="cap-text">${escHtml(text)}</p>
@@ -55,7 +37,7 @@ window.Captura = (() => {
     el.classList.remove("wait");
     el.classList.add(ok ? "caught" : "fled");
     if (text != null) el.querySelector(".cap-text").textContent = text;
-    await wait(ok ? 2100 : 1100);
+    await wait(ok ? 1700 : 1100);
   }
 
   /* ---------- encima de la página ---------- */
