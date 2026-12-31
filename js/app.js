@@ -322,12 +322,15 @@ function renderWelcome() {
   </section>`;
 }
 
+// Lo mismo que se ve con los botones Todas / Me faltan / Ya tengo (también lo usa Exportar)
+const filterCards = (d, f) => d.cards.filter(c => f === "all" || (f === "miss" ? c.have < c.qty : c.have >= c.qty));
+
 function renderDeck() {
   const d = deck(), main = $("#main");
   if (!d) { main.innerHTML = renderWelcome(); return; }
   const s = deckStats(d), w = warnings(d);
   const f = ui.filter;
-  const shown = d.cards.filter(c => f === "all" || (f === "miss" ? c.have < c.qty : c.have >= c.qty));
+  const shown = filterCards(d, f);
   const groups = CAT_ORDER.map(k => {
     const cs = shown.filter(c => c.category === k);
     const total = d.cards.filter(c => c.category === k).reduce((a, c) => a + c.qty, 0);
@@ -525,13 +528,70 @@ const askText = (title, text, def) =>
 const notify = (title, text) => ask({ title, text, buttons: [{ label: t("ok"), value: true, cls: "primary" }] });
 
 /* ---------- descargar JSON ---------- */
-function download(name, obj) {
-  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+function download(name, data) {   // un texto se guarda tal cual; lo demás, como JSON
+  const blob = typeof data === "string" ? new Blob([data], { type: "text/plain;charset=utf-8" })
+    : new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const exportData = decks => ({ app: "mis-mazos-pokemon", version: 1, exportedAt: new Date().toISOString(), decks });
+
+/* ---------- exportar un mazo: todas, las que faltan o las que ya tengo ---------- */
+const FILTER_LABEL = { all: "fAll", miss: "fMiss", have: "fOwned" };
+const statusText = c => {
+  const miss = missOf(c);
+  return !miss ? t("stDone") : miss === c.qty ? t("stNone") : t("stSome");
+};
+function exportDeckData(d, f) {
+  const cards = filterCards(d, f).map(({ name, number, set, qty, have, ...rest }) => {
+    const c = { name, number, set, qty, have: Math.min(have, qty) };
+    return { name, number, set, status: statusText(c), qty: c.qty, have: c.have, missing: missOf(c), ...rest };
+  });
+  if (f === "all") return exportData([{ ...d, cards }]);
+  // una parte del mazo sale con otro nombre y sin id, para que al importarla no se confunda con el mazo completo
+  const { id, ...rest } = d;
+  return exportData([{ ...rest, name: `${d.name} · ${t(FILTER_LABEL[f])}`, cards }]);
+}
+// Cada línea es "tengo/necesito nombre número · set · estado": Importar también la entiende
+function exportDeckText(d, f) {
+  const cards = filterCards(d, f), sum = (cs, fn) => cs.reduce((a, c) => a + fn(c), 0);
+  const have = sum(cards, c => Math.min(c.have, c.qty)), need = sum(cards, c => c.qty), miss = need - have;
+  const lines = [f === "all" ? `${d.name} (${have}/${need} · ${t("missingN", { n: miss })})`
+    : `${d.name} · ${t(FILTER_LABEL[f])} (${t("cardsN", { n: f === "miss" ? miss : have })})`];
+  for (const k of CAT_ORDER) {
+    const cs = cards.filter(c => c.category === k);
+    if (!cs.length) continue;
+    lines.push("", `${cat(k)}: ${sum(cs, f === "miss" ? missOf : c => c.qty)}`);
+    cs.forEach(c => lines.push(`${Math.min(c.have, c.qty)}/${c.qty} ${c.name}${c.number ? " " + c.number : ""}${c.set ? " · " + c.set : ""} · ${missOf(c) ? "✗ " + t("missingN", { n: missOf(c) }) : "✓ " + t("complete")}`));
+  }
+  return lines.join("\n");
+}
+
+const expChoice = name => $(`#dlgExport input[name="${name}"]:checked`).value;
+function openExport() {
+  const d = deck();
+  $("#expTitle").textContent = t("expTitle", { name: d.name });
+  for (const f of Object.keys(FILTER_LABEL)) $(`#expN-${f}`).textContent = filterCards(d, f).length;
+  $(`#dlgExport input[name="expWhat"][value="${ui.filter}"]`).checked = true;   // empieza con lo que estás viendo
+  renderExport();
+  $("#dlgExport").showModal();
+}
+function renderExport() {
+  const d = deck(), f = expChoice("expWhat"), n = filterCards(d, f).length;
+  $("#expPreview").value = !n ? t("noFilter") : expChoice("expFormat") === "json" ? JSON.stringify(exportDeckData(d, f), null, 2) : exportDeckText(d, f);
+  $("#expPreview").scrollTop = 0;
+  $("#expCopy").disabled = $("#expDownload").disabled = !n;
+}
+$("#dlgExport").addEventListener("change", renderExport);
+$("#expCopy").onclick = () => { const text = $("#expPreview").value; $("#dlgExport").close(); copy(text); };
+$("#expDownload").onclick = () => {
+  const d = deck(), f = expChoice("expWhat"), json = expChoice("expFormat") === "json";
+  const file = `${slug(d.name)}${f === "all" ? "" : "-" + slug(t(FILTER_LABEL[f]))}.${json ? "json" : "txt"}`;
+  download(file, json ? exportDeckData(d, f) : exportDeckText(d, f));
+  $("#dlgExport").close();
+  toast(t("expDone", { file }));
+};
 
 /* ---------- eventos: barra lateral y mazo ---------- */
 document.querySelector(".lang").addEventListener("click", e => { const b = e.target.closest("[data-lang]"); if (b) setLang(b.dataset.lang); });
@@ -573,7 +633,7 @@ $("#main").addEventListener("click", e => {
     c.id = slug(d.name) + "-" + uid().slice(0, 4); c.name = d.name + t("copySuffix"); c.cards.forEach(x => x.uid = uid());
     db.decks.push(c); ui.current = c.id; save(); render(); return;
   }
-  if (da === "export") return download(`${slug(d.name)}.json`, exportData([d]));
+  if (da === "export") return openExport();
   if (da === "copy") return copy(deckText(d));
 
   const row = tg.closest(".card"); if (!row) return;
@@ -813,7 +873,8 @@ const K = {
   cards: ["cards", "cartas"],
   decks: ["decks", "mazos"],
 };
-const CARD_KEYS = new Set([...K.name, ...K.set, ...K.number, ...K.qty, ...K.have, ...K.note, ...K.price, ...K.cat, "id", "uid", "settotal", "basicenergy", "image", "price", "variant"]);
+const CARD_KEYS = new Set([...K.name, ...K.set, ...K.number, ...K.qty, ...K.have, ...K.note, ...K.price, ...K.cat, "id", "uid", "settotal", "basicenergy", "image", "price", "variant",
+  "status", "estado", "missing", "faltan"]);   // estos los pone Exportar; al importar se calculan solos
 const DECK_KEYS = new Set([...K.deckName, ...K.deckNotes, ...K.cards, "id", "createdat", "updatedat"]);
 const SUGGEST = ["mazo", "notas", "cartas", "nombre", "numero", "set", "necesito", "tengo", "nota", "precio", "tipo", "cantidad", "copias",
   "deck", "notes", "cards", "name", "number", "need", "have", "note", "price", "type"];

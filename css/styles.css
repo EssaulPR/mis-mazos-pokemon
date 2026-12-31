@@ -264,3 +264,16 @@ h1{font-size:1.2rem}
   .cap.wait .cap-color{clip-path:inset(50% 0 0 0)}
   .cap.caught .cap-stars i{opacity:1;transform:translate(var(--x),var(--y))}
 }
+
+/* ---------- exportar un mazo ---------- */
+.exp-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.exp-body .hint{margin:0}
+.seg{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.seg legend{padding:0;margin-bottom:6px;font-size:.8rem;font-weight:600;color:var(--muted)}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.seg label>span{display:block;border:1px solid var(--line);border-radius:10px;padding:7px 14px;font-weight:600;font-size:.9rem}
+.seg input:checked+span{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.seg input:focus-visible+span{outline:3px solid var(--accent)}
+.seg small{opacity:.7}
+#expPreview{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-family:ui-monospace,Consolas,monospace;font-size:.8rem;white-space:pre;overflow:auto;resize:vertical}

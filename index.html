@@ -103,6 +103,34 @@
   </form>
 </dialog>
 
+<!-- Exportar un mazo -->
+<dialog id="dlgExport" class="dlg">
+  <form method="dialog" class="dlg-head">
+    <h3 id="expTitle"></h3>
+    <button class="x" value="cancel" data-i18n-aria="close" aria-label="Cerrar">×</button>
+  </form>
+  <div class="exp-body">
+    <fieldset class="seg">
+      <legend data-i18n="expWhat">Qué cartas</legend>
+      <label><input type="radio" name="expWhat" value="all" checked><span><span data-i18n="fAll">Todas</span> <small id="expN-all"></small></span></label>
+      <label><input type="radio" name="expWhat" value="miss"><span><span data-i18n="fMiss">Me faltan</span> <small id="expN-miss"></small></span></label>
+      <label><input type="radio" name="expWhat" value="have"><span><span data-i18n="fOwned">Ya tengo</span> <small id="expN-have"></small></span></label>
+    </fieldset>
+    <p class="hint" data-i18n="expHint"></p>
+    <fieldset class="seg">
+      <legend data-i18n="expFormat">Formato</legend>
+      <label><input type="radio" name="expFormat" value="list" checked><span data-i18n="expList">Lista</span></label>
+      <label><input type="radio" name="expFormat" value="json"><span>JSON</span></label>
+    </fieldset>
+    <textarea id="expPreview" rows="11" readonly data-i18n-aria="expPreview" aria-label="Así queda"></textarea>
+  </div>
+  <div class="dlg-foot">
+    <span class="grow"></span>
+    <button type="button" class="btn" id="expCopy" data-i18n="expCopy">Copiar</button>
+    <button type="button" class="btn primary" id="expDownload" data-i18n="expDownload">Descargar</button>
+  </div>
+</dialog>
+
 <!-- Importar -->
 <dialog id="dlgImport" class="dlg wide-dlg">
   <form method="dialog" class="dlg-head">

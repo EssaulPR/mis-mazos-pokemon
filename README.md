@@ -15,7 +15,8 @@ Página para armar mazos de Pokémon TCG, marcar las cartas que ya tienes y ver 
 - **Español / English**: con los botones ES y EN de arriba cada quien elige el idioma, y se queda guardado. Los textos están en `js/i18n.js`; para agregar otro idioma, copia el bloque `en` y tradúcelo.
 - **Guardar e importar en JSON**:
   - Todo se guarda solo en el navegador.
-  - **Exportar JSON** descarga todos tus mazos; **Exportar este mazo** descarga solo uno.
+  - **Exportar JSON** descarga todos tus mazos; **Exportar este mazo** saca solo uno.
+  - En **Exportar este mazo** eliges qué cartas (**Todas**, **Me faltan** o **Ya tengo**; empieza con el filtro que estás viendo) y si las quieres como **lista** o como **JSON**. Las dos dicen de cada carta si está completa o cuántas te faltan, y las dos se pueden volver a importar.
   - **Importar** acepta un `.json` de esta página o una lista en texto, y antes de guardar te enseña qué tienes y qué te falta de cada mazo.
   - **Archivo JSON** (Chrome y Edge de computadora) guarda cada cambio directo en un archivo `.json` de tu computadora.
 
