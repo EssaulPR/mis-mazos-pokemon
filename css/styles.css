@@ -277,3 +277,8 @@ h1{font-size:1.2rem}
 .seg input:focus-visible+span{outline:3px solid var(--accent)}
 .seg small{opacity:.7}
 #expPreview{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-family:ui-monospace,Consolas,monospace;font-size:.8rem;white-space:pre;overflow:auto;resize:vertical}
+
+/* ---------- carga de entrada (al abrir o refrescar) ---------- */
+.splash{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:var(--bg);transition:opacity .3s;animation:splash-off 0s 6s forwards}
+.splash.out{opacity:0;pointer-events:none}
+@keyframes splash-off{to{visibility:hidden}}   /* por si algo falla: nunca se queda tapando la página */

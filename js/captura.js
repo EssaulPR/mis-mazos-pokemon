@@ -6,6 +6,7 @@
  *   Captura.progress(el, 0..1, texto) avanza el color; sin llamarla, el color sube y baja solo
  *   Captura.finish(el, ok, texto)     termina la animación; devuelve una promesa
  *   Captura.start(grande, texto)      la muestra encima de la página (grande) o en la esquina
+ *   Captura.splash(el, texto)         la de entrada, al abrir o refrescar la página: dura SPLASH_MS
  */
 window.Captura = (() => {
   const ball = cls => `<svg class="${cls}" viewBox="-24 -24 48 48">
@@ -66,5 +67,20 @@ window.Captura = (() => {
     if (mine === run) close();
   }
 
-  return { html, progress, finish, start, step: (p, text) => progress(current(), p, text), end, close };
+  /* ---------- al abrir o refrescar la página ---------- */
+  const SPLASH_MS = 1500;   // lo que tarda en pintarse (no espera a nada: los mazos ya están en el navegador)
+  async function splash(el, text) {
+    if (!el) return;
+    el.innerHTML = html(text);
+    el.addEventListener("click", () => el.remove());   // un clic se la salta
+    const cap = el.firstElementChild, steps = 6;
+    progress(cap, 0);
+    for (let i = 1; i <= steps; i++) { await wait(SPLASH_MS / steps); progress(cap, i / steps); }
+    await wait(400);                                    // deja ver la cápsula completa
+    el.classList.add("out");
+    await wait(300);
+    el.remove();
+  }
+
+  return { splash, html, progress, finish, start, step: (p, text) => progress(current(), p, text), end, close };
 })();

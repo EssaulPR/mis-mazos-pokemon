@@ -1324,6 +1324,7 @@ $("#btnFile").onclick = async () => {
 
 /* ---------- arranque ---------- */
 applyStatic();
+Captura.splash($("#splash"), t("splash"));
 load();
 render();
 showRate();
