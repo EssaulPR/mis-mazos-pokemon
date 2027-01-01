@@ -13,27 +13,33 @@ Página para armar mazos de Pokémon TCG, marcar las cartas que ya tienes y ver 
 - **Avisos de reglas**: te avisa si el mazo no tiene 60 cartas o si pasas de 4 copias con el mismo nombre (las Energías básicas no cuentan).
 - **Lista de compras**: lo que te falta separado por mazo (toca uno para ver el detalle), el total de todos y el valor aproximado de cada mazo.
 - **Español / English**: con los botones ES y EN de arriba cada quien elige el idioma, y se queda guardado. Los textos están en `js/i18n.js`; para agregar otro idioma, copia el bloque `en` y tradúcelo.
-- **Guardar e importar en JSON**:
+- **Guardar, exportar e importar**:
   - Todo se guarda solo en el navegador.
-  - **Exportar JSON** descarga todos tus mazos; **Exportar este mazo** saca solo uno.
-  - En **Exportar este mazo** eliges qué cartas (**Todas**, **Me faltan** o **Ya tengo**; empieza con el filtro que estás viendo) y si las quieres como **lista** o como **JSON**. Las dos dicen de cada carta si está completa o cuántas te faltan, y las dos se pueden volver a importar.
-  - **Importar** acepta un `.json` de esta página o una lista en texto, y antes de guardar te enseña qué tienes y qué te falta de cada mazo.
-  - **Archivo JSON** (Chrome y Edge de computadora) guarda cada cambio directo en un archivo `.json` de tu computadora.
+  - **Guardar copia** descarga un archivo con todos tus mazos. Para recuperarlos, usa **Importar**.
+  - **Exportar este mazo** saca una lista de texto. Eliges qué cartas (**Todas**, **Me faltan** o **Ya tengo**; empieza con el filtro que estás viendo) y dice de cada una si está completa o cuántas te faltan. Se puede volver a importar.
+  - **Importar** acepta una lista o una copia guardada, y antes de guardar te enseña qué tienes y qué te falta de cada mazo.
+  - **Guardado automático** (solo aparece en Chrome y Edge de computadora) guarda cada cambio en un archivo de tu computadora.
 
-## Formato de lista en texto
+## Formato de la lista
 
-Una carta por línea. Para decir cuántas tienes, usa `tengo/necesito`:
+Una carta por línea: **cuántas + nombre en inglés + número completo**. La primera línea puede ser el nombre del mazo.
 
 ```
-4 Ultra Ball MEG 131
-2/4 Poké Pad 126
-1/2 Mew ex 066
+Mi mazo
+2 Pecharunt ex 039/064
+1/2 Mew ex 066/128
+4 Nest Ball 181/198 Scarlet & Violet
 8 Basic Lightning Energy
 ```
 
-Las líneas como `Pokémon: 21` o `Trainer: 25` se ignoran.
+- `2` es cuántas necesitas; `1/2` es “tengo 1 de 2”.
+- El número completo (`039/064`) casi siempre basta para saber qué carta es. La expansión es opcional, con su nombre o sus siglas (`SFA`; están en `js/siglas.js`).
+- También entiende las listas de Pokémon TCG Live (`4 Nest Ball SVI 181`). Las líneas como `Pokémon: 21` se ignoran.
+- Si varias cartas pueden ser la de la lista, Importar enseña las fotos para elegir. Si el número o la expansión no cuadran, avisa.
 
-## Formato del JSON para importar
+## Formato JSON (avanzado)
+
+La página ya no lo menciona, pero Importar lo sigue aceptando.
 
 Solo necesitas el nombre del mazo y, por carta, el nombre en inglés y cuántas necesitas y tienes. La página busca sola el set, el tipo, la foto y el precio.
 
@@ -65,11 +71,11 @@ Solo necesitas el nombre del mazo y, por carta, el nombre en inglés y cuántas 
 
 - También acepta los mismos campos en inglés: `deck`, `notes`, `cards`, `name`, `number`, `set`, `need`, `have`, `note`, `price`.
 - Para varios mazos en un archivo: `{ "mazos": [ {...}, {...} ] }`.
-- El archivo que descarga “Exportar JSON” trae más datos (fotos, precios guardados) y también se puede importar.
+- El archivo que descarga “Guardar copia” es JSON, trae más datos (fotos, precios guardados) y también se puede importar.
 
 Ejemplos listos para importar:
 
-- `data/ejemplo-importar.json`: el ejemplo sencillo de arriba. También está en el botón “Pegar ejemplo JSON” de Importar.
+- `data/ejemplo-importar.json`: el ejemplo sencillo de arriba.
 - `data/desfile-de-pikachu.json`: el mazo de ejemplo (“Ejemplo: Desfile de Pikachu”) completo, de 60 cartas.
 
 ## Cómo usarla

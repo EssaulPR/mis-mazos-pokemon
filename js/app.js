@@ -473,7 +473,7 @@ function deckText(d) {
     const cs = d.cards.filter(c => c.category === k);
     if (!cs.length) continue;
     lines.push("", `${cat(k)}: ${cs.reduce((a, c) => a + c.qty, 0)}`);
-    cs.forEach(c => lines.push(`${Math.min(c.have, c.qty)}/${c.qty} ${c.name}${c.number ? " " + c.number : ""}${c.set ? " · " + c.set : ""}`));
+    cs.forEach(c => lines.push(`${Math.min(c.have, c.qty)}/${c.qty} ${c.name}${c.number ? " " + numLabel(c) : ""}${c.set ? " · " + c.set : ""}`));
   }
   return lines.join("\n");
 }
@@ -527,7 +527,7 @@ const askText = (title, text, def) =>
   ask({ title, text, input: def, buttons: [{ label: t("cancel"), value: null, cls: "ghost" }, { label: t("accept"), value: "input", cls: "primary" }] });
 const notify = (title, text) => ask({ title, text, buttons: [{ label: t("ok"), value: true, cls: "primary" }] });
 
-/* ---------- descargar JSON ---------- */
+/* ---------- descargar ---------- */
 function download(name, data) {   // un texto se guarda tal cual; lo demás, como JSON
   const blob = typeof data === "string" ? new Blob([data], { type: "text/plain;charset=utf-8" })
     : new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -539,21 +539,7 @@ const exportData = decks => ({ app: "mis-mazos-pokemon", version: 1, exportedAt:
 
 /* ---------- exportar un mazo: todas, las que faltan o las que ya tengo ---------- */
 const FILTER_LABEL = { all: "fAll", miss: "fMiss", have: "fOwned" };
-const statusText = c => {
-  const miss = missOf(c);
-  return !miss ? t("stDone") : miss === c.qty ? t("stNone") : t("stSome");
-};
-function exportDeckData(d, f) {
-  const cards = filterCards(d, f).map(({ name, number, set, qty, have, ...rest }) => {
-    const c = { name, number, set, qty, have: Math.min(have, qty) };
-    return { name, number, set, status: statusText(c), qty: c.qty, have: c.have, missing: missOf(c), ...rest };
-  });
-  if (f === "all") return exportData([{ ...d, cards }]);
-  // una parte del mazo sale con otro nombre y sin id, para que al importarla no se confunda con el mazo completo
-  const { id, ...rest } = d;
-  return exportData([{ ...rest, name: `${d.name} · ${t(FILTER_LABEL[f])}`, cards }]);
-}
-// Cada línea es "tengo/necesito nombre número · set · estado": Importar también la entiende
+// Cada línea es "tengo/necesito nombre número/total · set · estado": Importar también la entiende
 function exportDeckText(d, f) {
   const cards = filterCards(d, f), sum = (cs, fn) => cs.reduce((a, c) => a + fn(c), 0);
   const have = sum(cards, c => Math.min(c.have, c.qty)), need = sum(cards, c => c.qty), miss = need - have;
@@ -563,7 +549,7 @@ function exportDeckText(d, f) {
     const cs = cards.filter(c => c.category === k);
     if (!cs.length) continue;
     lines.push("", `${cat(k)}: ${sum(cs, f === "miss" ? missOf : c => c.qty)}`);
-    cs.forEach(c => lines.push(`${Math.min(c.have, c.qty)}/${c.qty} ${c.name}${c.number ? " " + c.number : ""}${c.set ? " · " + c.set : ""} · ${missOf(c) ? "✗ " + t("missingN", { n: missOf(c) }) : "✓ " + t("complete")}`));
+    cs.forEach(c => lines.push(`${Math.min(c.have, c.qty)}/${c.qty} ${c.name}${c.number ? " " + numLabel(c) : ""}${c.set ? " · " + c.set : ""} · ${missOf(c) ? "✗ " + t("missingN", { n: missOf(c) }) : "✓ " + t("complete")}`));
   }
   return lines.join("\n");
 }
@@ -579,16 +565,16 @@ function openExport() {
 }
 function renderExport() {
   const d = deck(), f = expChoice("expWhat"), n = filterCards(d, f).length;
-  $("#expPreview").value = !n ? t("noFilter") : expChoice("expFormat") === "json" ? JSON.stringify(exportDeckData(d, f), null, 2) : exportDeckText(d, f);
+  $("#expPreview").value = n ? exportDeckText(d, f) : t("noFilter");
   $("#expPreview").scrollTop = 0;
   $("#expCopy").disabled = $("#expDownload").disabled = !n;
 }
 $("#dlgExport").addEventListener("change", renderExport);
 $("#expCopy").onclick = () => { const text = $("#expPreview").value; $("#dlgExport").close(); copy(text); };
 $("#expDownload").onclick = () => {
-  const d = deck(), f = expChoice("expWhat"), json = expChoice("expFormat") === "json";
-  const file = `${slug(d.name)}${f === "all" ? "" : "-" + slug(t(FILTER_LABEL[f]))}.${json ? "json" : "txt"}`;
-  download(file, json ? exportDeckData(d, f) : exportDeckText(d, f));
+  const d = deck(), f = expChoice("expWhat");
+  const file = `${slug(d.name)}${f === "all" ? "" : "-" + slug(t(FILTER_LABEL[f]))}.txt`;
+  download(file, exportDeckText(d, f));
   $("#dlgExport").close();
   toast(t("expDone", { file }));
 };
@@ -842,10 +828,7 @@ dz.addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("over
 $("#importFile").addEventListener("change", e => { const f = e.target.files[0]; if (f) readFile(f); });
 async function readFile(f) { $("#importText").value = await f.text(); readImport(f.name); }
 $("#importRead").onclick = () => readImport();
-const exampleJson = () => LANGS[lang].exampleJson || LANGS.es.exampleJson;
-$("#exJson").onclick = () => { $("#importText").value = JSON.stringify(exampleJson(), null, 2); toast(t("exPasted")); };
-$("#exList").onclick = () => { $("#importText").value = "Pokémon: 5\n1/3 Pikachu ex 053\n2/2 Mew ex 066\nTrainer: 8\n0/4 Ultra Ball 128\n2/4 Nest Ball SVI 181\nEnergy: 8\n5/8 Basic Lightning Energy"; toast(t("exListPasted")); };
-$("#exDownload").onclick = () => download(lang === "es" ? "ejemplo-importar.json" : "import-example.json", exampleJson());
+$("#exList").onclick = () => { $("#importText").value = t("exampleList"); toast(t("exListPasted")); };
 $("#importBack").onclick = () => { $("#importStep1").hidden = false; $("#importStep2").hidden = true; };
 
 // ---------- leer y revisar lo que se importa ----------
@@ -935,16 +918,17 @@ function normalizeCard(c, idx, issues) {
   let price = pick(c, ...K.price);
   if (price != null && (isNaN(+price) || +price < 0)) { issue(issues, "warn", "vBadPrice", { where: w, v: price }); price = null; }
 
+  const num = String(pick(c, ...K.number) ?? "");   // "039/064": el total ayuda a saber de qué expansión es
   return {
     uid: uid(), id: c.id ?? null, name,
     set: String(pick(c, ...K.set) ?? ""),
-    number: String(pick(c, ...K.number) ?? "").replace(/\/.*$/, "").replace(/^#/, "").trim(),
+    number: num.replace(/\/.*$/, "").replace(/^#/, "").trim(),
     setTotal: c.setTotal ?? null, category: CAT_WORDS[normKey(catRaw ?? "")] || "pokemon", basicEnergy: !!c.basicEnergy,
     qty, have, image: c.image ?? null,
     note: String(pick(c, ...K.note) ?? ""),
     ...(price != null ? { manualPrice: +price } : {}),
     ...(c.price && typeof c.price === "object" ? { price: c.price } : {}),
-    _w: w,
+    _w: w, _total: +(num.match(/\/\s*(\d+)\s*$/)?.[1] ?? 0) || null,
   };
 }
 
@@ -1027,30 +1011,89 @@ function describeJsonError(raw, err) {
 }
 
 // Muestra un error en el paso 1 y no avanza
-function showImportError(title, lines = [], code) {
+function showImportError(title, lines = [], code, help = "") {
   const box = $("#importError");
   box.innerHTML = `<b>✖ ${esc(title)}</b>${lines.map(l => `<p>${esc(l)}</p>`).join("")}` +
     (code ? `<pre>${esc(code.line)} │ ${esc(code.text)}\n${" ".repeat(String(code.line).length + 3 + Math.max(0, code.col - 1))}^</pre>` : "") +
-    `<p class="muted">${esc(t("jsonErrHelp"))}</p>`;
+    (help ? `<p class="muted">${esc(help)}</p>` : "");
   box.hidden = false;
 }
 const clearImportError = () => { const b = $("#importError"); b.hidden = true; b.innerHTML = ""; };
 
-// Lista en texto: "4 Ultra Ball MEG 131", "2/4 Mew ex 066" (tienes 2 de 4), "Pokémon: 21" se ignora
-function parseList(text, issues) {
-  const cards = [];
-  text.split(/\r?\n/).forEach((line, i) => {
-    line = line.trim();
-    if (!line || /^(pok[eé]mon|trainer|entrenador|energ(y|ía|ia)|total)\b.*:\s*\d*$/i.test(line) || /^total cards/i.test(line)) return;
-    const m = line.match(/^(?:(\d+)\s*\/\s*)?(\d+)\s*x?\s+(.+)$/i);
-    if (!m) { issues?.push({ level: "warn", text: t("vBadLine", { i: i + 1, text: line.slice(0, 60) }) }); return; }
-    let have = m[1] != null ? +m[1] : 0, qty = +m[2], rest = m[3].replace(/\s+·.*$/, "").trim();
-    let setCode = null, num = null;
-    const r = rest.match(/^(.*?)(?:\s+([A-Z][A-Za-z0-9.\-]{1,6}))?\s+#?([A-Za-z]{0,4}\d{1,3}[a-z]?)(?:\/\d+)?$/);
-    if (r && /\d/.test(r[3])) { rest = r[1]; setCode = r[2] || null; num = r[3]; }
-    cards.push({ name: rest.trim(), qty, have: Math.min(have, qty), number: num || "", setCode });
+/* ---------- expansiones escritas a mano ---------- */
+const plain = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
+const setsByCode = s => (window.SIGLAS[s.trim().toUpperCase()] || "").split(" ").filter(Boolean);
+const setsByName = s => { const n = plain(s); return n ? Object.keys(sets?.map || {}).filter(id => !sets.map[id].pocket && plain(sets.map[id].name) === n) : []; };
+// "SFA", "Shrouded Fable" o solo "Shrouded" → ids de las expansiones que pueden ser
+function resolveSet(s) {
+  if (!s) return [];
+  const sure = [...setsByName(s), ...setsByCode(s)], n = plain(s);
+  if (sure.length) return sure;
+  return Object.keys(sets?.map || {}).filter(id => {
+    const x = plain(sets.map[id].name);
+    return !sets.map[id].pocket && (id.toLowerCase() === s.trim().toLowerCase() || (n.length >= 4 && x.includes(n)) || (x.length >= 6 && n.includes(x)));
   });
-  return cards;
+}
+
+const NUM = "[A-Za-z]{0,4}\\d{1,3}[a-z]?";
+const RE_FULL = new RegExp(`^(.*?)[\\s,(#-]*\\b(${NUM})\\s*/\\s*([A-Za-z]{0,4}\\d{1,3})\\b(.*)$`);
+const RE_NUM_SET = new RegExp(`^(.+?)[\\s,]+#?(${NUM})[\\s,(-]+(.+?)\\)?$`);
+const RE_NUM = new RegExp(`^(.+?)[\\s,]+#?(${NUM})$`);
+
+// Pokémon TCG Live escribe "Basic {L} Energy"
+const ENERGY = { G: "Grass", R: "Fire", W: "Water", L: "Lightning", P: "Psychic", F: "Fighting", D: "Darkness", M: "Metal", Y: "Fairy" };
+
+// "Pecharunt ex 039/064 Shrouded Fable" → nombre, número y expansión. También "Ultra Ball MEG 131", "Mew ex 066" o "Nest Ball (Scarlet & Violet)"
+function splitCard(text) {
+  const [s, ...extra] = text.replace(/\{([GRWLPFDMY])\}/g, (_, k) => ENERGY[k]).split(/\s+·\s+/);
+  let name = s, number = "", set = extra.find(x => !/^[✓✗$]/.test(x)) || "", m;
+  const clean = x => x.replace(/\b(reverse|holofoil|holo|foil)\b/gi, "").replace(/^[\s,;:()\-–—]+|[\s,;:()\-–—]+$/g, "");
+  if ((m = s.match(RE_FULL))) {
+    name = m[1]; number = `${m[2]}/${m[3]}`;
+    if (name.trim()) set = clean(m[4]) || set; else name = m[4];
+  } else if ((m = s.match(RE_NUM_SET)) && resolveSet(m[3]).length) [, name, number, set] = m;
+  else if ((m = s.match(RE_NUM))) [, name, number] = m;
+  else if ((m = s.match(/^(.+?)(?:\s*\(([^()]+)\)|\s+[-–—]\s+(.+)|\s*,\s*(.+))$/)) && resolveSet(m[2] || m[3] || m[4]).length) { name = m[1]; set = m[2] || m[3] || m[4]; }
+  name = name.replace(/[\s,;:\-–—]+$/, "").trim();
+  // siglas antes del número, como las exporta Pokémon TCG Live ("EX" casi siempre es parte del nombre)
+  if (!set && (m = name.match(/^(.+)\s+([A-Z0-9-]{2,7})$/)) && m[2] !== "EX" && (number || m[2].length > 2) && setsByCode(m[2]).length) { name = m[1]; set = m[2]; }
+  return { name, number, set };
+}
+
+const RE_QTY = /^(?:(\d+)\s*\/\s*)?(\d+)\s*x?\s+(.+)$/i;
+const RE_TITLE_COUNT = /\s*\((?:\d+\/\d+(?: · [^()]*)?|\d+ \p{L}+)\)$/u;   // lo que Exportar pone junto al nombre: "(33/60 · Faltan 27)"
+const isHeading = s => /^(pok[eé]mon|trainers?|entrenador(es)?|energ(y|ies|[ií]as?)|total)(?=[\s:(]|$).*:\s*\d*$/i.test(s)
+  || /^(pok[eé]mon|trainers?|entrenador(es)?|energ(y|ies|[ií]as?)|total( cards)?)\s*(\(\d+\)|\d*)$/i.test(s)
+  || /:\s*\$[\d.,]+$/.test(s);   // totales de la lista de compras
+
+// Una carta por línea; la primera puede ser el nombre del mazo. "2 Mew ex 066/128" = necesitas 2, "1/2 Mew ex 066/128" = tienes 1 de 2
+function parseList(text, issues) {
+  const lines = text.split(/\r?\n/).map((s, i) => ({ i: i + 1, s: s.trim().replace(/^[-*•]\s+/, "") })).filter(l => l.s && !isHeading(l.s));
+  let name = "";
+  const first = lines[0]?.s;
+  if (first && (RE_TITLE_COUNT.test(first) || (!RE_QTY.test(first) && !RE_FULL.test(first) && (!RE_NUM.test(first) || lines.slice(1).some(l => RE_QTY.test(l.s)))))) {
+    name = first.replace(RE_TITLE_COUNT, "").replace(/:$/, "").trim();
+    lines.shift();
+  }
+  const cards = [];
+  for (const { i, s } of lines) {
+    const m = s.match(RE_QTY), c = splitCard(m ? m[3] : s);
+    if (!c.name || (!m && !c.number)) { issue(issues, "warn", "vBadLine", { i, text: s.slice(0, 60) }); continue; }
+    cards.push({ ...c, qty: m ? +m[2] : 1, have: m?.[1] != null ? +m[1] : 0 });
+  }
+  return { name, cards };
+}
+
+// La misma carta dos veces: se juntan. Las que aún hay que elegir esperan hasta el final
+function mergeRepeated(cards, skipPicks) {
+  const seen = new Map(), out = [];
+  for (const c of cards) {
+    const k = c.id || `${c.name}|${c.number}`.toLowerCase(), m = seen.get(k);
+    if (skipPicks && c._cands) { out.push(c); continue; }
+    if (m) { m.qty = clamp(m.qty + c.qty, 1, 60); m.have = clamp(m.have + c.have, 0, m.qty); m._dup = (m._dup || 1) + 1; }
+    else { seen.set(k, c); out.push(c); }
+  }
+  return out;
 }
 
 // Revisiones que solo se pueden hacer después de buscar las cartas
@@ -1058,15 +1101,9 @@ function checkDeck(d, issues) {
   for (const c of d.cards) {
     if (c._net) issue(issues, "warn", "vNetErr", { where: c._w });
     else if (c._notFound) issue(issues, "warn", "vNotFound", { where: c._w });
+    else if (c._doubt) issue(issues, "warn", c._doubt, { where: c._w, set: c._set });
   }
-  // la misma carta dos veces en la lista: se juntan
-  const seen = new Map(), out = [];
-  for (const c of d.cards) {
-    const k = c.id || `${c.name}|${c.number}`.toLowerCase();
-    const m = seen.get(k);
-    if (m) { m.qty = clamp(m.qty + c.qty, 1, 60); m.have = clamp(m.have + c.have, 0, m.qty); m._dup = (m._dup || 1) + 1; }
-    else { seen.set(k, c); out.push(c); }
-  }
+  const out = mergeRepeated(d.cards, true);
   out.filter(c => c._dup).forEach(c => issue(issues, "info", "vDup", { name: c.name, n: c._dup }));
   d.cards = out;
   const total = out.reduce((a, c) => a + c.qty, 0);
@@ -1092,11 +1129,11 @@ async function readImport(fileName) {
       if (e.line) {
         const ta = $("#importText"); ta.focus(); ta.setSelectionRange(Math.max(0, e.pos - 1), Math.min(raw.length, e.pos + 1));
       }
-      return showImportError(e.line ? t("jsonErrTitle", { line: e.line, col: e.col }) : t("jsonErrTitleNoPos"), [e.hint], e.line ? { line: e.line, col: e.col, text: e.code } : null);
+      return showImportError(e.line ? t("jsonErrTitle", { line: e.line, col: e.col }) : t("jsonErrTitleNoPos"), [e.hint], e.line ? { line: e.line, col: e.col, text: e.code } : null, t("jsonErrHelp"));
     }
     if (r.fixes.length) issue(globalIssues, "info", "fixedNote", { list: r.fixes.join("; ") });
     const decks = decksFrom(r.data, globalIssues);
-    if (!decks.length) return showImportError(t("importNone"), globalIssues.map(x => x.text));
+    if (!decks.length) return showImportError(t("importNone"), globalIssues.map(x => x.text), null, t("jsonErrHelp"));
     decks.forEach((d, i) => {
       const iss = [];
       const nd = normalizeDeck(d, decks.length > 1 ? `${base || t("importedName")} ${i + 1}` : base, iss);
@@ -1105,9 +1142,10 @@ async function readImport(fileName) {
     });
   } else {
     const iss = [];
-    const lines = parseList(raw, iss);
-    if (!lines.length) return showImportError(t("badList"), iss.slice(0, 5).map(x => x.text));
-    pending = [normalizeDeck({ name: base || t("importedName"), cards: lines.map(l => ({ name: l.name, number: l.number, qty: l.qty, have: l.have })) }, base, [])];
+    await setsReady;
+    const list = parseList(raw, iss);
+    if (!list.cards.length) return showImportError(t("badList"), iss.slice(0, 5).map(x => x.text));
+    pending = [normalizeDeck({ name: list.name || base || t("importedName"), cards: list.cards }, null, iss)];
     pendingIssues = [iss];
   }
   const todo = pending.flatMap(d => d.cards).filter(c => !c.id || !c.image);
@@ -1123,6 +1161,40 @@ async function readImport(fileName) {
   showPreview();
 }
 
+function fillCard(c, det) {
+  const f = cardFromDetail(det);
+  Object.assign(c, { id: f.id, name: f.name, set: f.set, number: f.number, setTotal: f.setTotal, category: f.category, basicEnergy: f.basicEnergy, image: f.image, price: c.price || f.price });
+}
+
+// Cartas que pueden ser la que escribió la persona, la más probable primero. Si algo no cuadra lo anota en c._doubt
+async function findCard(c) {
+  const narrow = (list, ok) => { const l = list.filter(ok); return l.length ? l : null; };
+  let num = c.number || null, list = await apiSearch(c.name, num);
+  if (!list.length) {
+    // la expansión pegada al nombre ("Nest Ball Scarlet & Violet") o en lugar del número ("Mew ex 151")
+    const w = c.name.split(/\s+/);
+    const at = w.findIndex((_, i) => i && setsByName(w.slice(i).join(" ")).length);
+    if (at > 0) { c.set = c.set || w.slice(at).join(" "); c.name = w.slice(0, at).join(" "); list = await apiSearch(c.name, num); }
+    else if (num && !c._total && setsByName(num).length) { c.set = num; num = null; list = await apiSearch(c.name, null); }
+  }
+  if (!list.length && num) {
+    list = await apiSearch(c.name, null);
+    if (list.length) c._doubt = "vNumMiss";
+  }
+  const key = s => plain(s).replace(/^basic(?=.*energy)/, "");
+  list = narrow(list, x => key(x.name) === key(c.name)) || list;
+  if (c._total && !c._doubt && list.some(x => setInfo(x.id).total)) {
+    const l = narrow(list, x => setInfo(x.id).total === c._total);
+    if (l) list = l; else if (list.length) c._doubt = "vNumMiss";
+  }
+  if (c.set && Object.keys(sets?.map || {}).length) {
+    const ids = resolveSet(c.set), l = narrow(list, x => ids.includes(setIdOf(x.id)));
+    c._set = c.set;
+    if (l) list = l; else if (list.length) c._doubt = c._doubt || (ids.length ? "vSetMiss" : "vSetUnknown");
+  }
+  return list.sort((a, b) => !!b.image - !!a.image);   // mejor proponer una que tenga foto
+}
+
 // Completa solo lo que falta (set, tipo, foto, precio) buscando cada carta en TCGdex
 async function completeCards(cards, onStep) {
   await setsReady;
@@ -1131,27 +1203,59 @@ async function completeCards(cards, onStep) {
       let det = null;
       if (c.id) det = await cardDetail(c.id);
       else {
-        const list = await apiSearch(c.name, c.number || null);
-        let cand = list.filter(x => x.name.toLowerCase() === c.name.toLowerCase());
-        if (!cand.length) cand = list;
-        if (c.set) {
-          const s = c.set.toLowerCase();
-          const bySet = cand.filter(x => (setInfo(x.id).name || "").toLowerCase().includes(s) || setIdOf(x.id).toLowerCase() === s);
-          if (bySet.length) cand = bySet;
-        }
-        if (cand[0]) det = await cardDetail(cand[0].id);
+        const list = await findCard(c);
+        if (list[0]) det = await cardDetail(list[0].id);
+        if (list.length > 1) c._cands = list;
       }
       c._notFound = !det;
-      if (det) {
-        const f = cardFromDetail(det);
-        Object.assign(c, { id: f.id, name: f.name, set: f.set, number: f.number, setTotal: f.setTotal, category: f.category, basicEnergy: f.basicEnergy, image: f.image, price: c.price || f.price });
-      }
+      if (det) fillCard(c, det);
+      if (c.basicEnergy) delete c._cands;   // cualquier Energía básica sirve igual
     } catch { c._net = true; }
     onStep();
   });
 }
 
 const miniImg = c => c.image ? `<img class="tiny" loading="lazy" src="${esc(c.image)}/low.webp" alt="">` : `<span class="tiny"></span>`;
+
+const importCols = d => {
+  const got = d.cards.filter(c => c.have > 0), miss = d.cards.filter(c => c.have < c.qty);
+  const need = d.cards.reduce((a, c) => a + c.qty, 0), have = d.cards.reduce((a, c) => a + Math.min(c.have, c.qty), 0);
+  return `<div class="got"><h4>${t("gotTitle", { n: have })}</h4><ul>${got.map(c => `<li>${miniImg(c)}${Math.min(c.have, c.qty)} × ${esc(c.name)} ${esc(numLabel(c))}</li>`).join("") || `<li>${t("nothingYet")}</li>`}</ul></div>
+        <div class="miss"><h4>${t("missTitle", { n: need - have })}</h4><ul>${miss.map(c => `<li>${miniImg(c)}${c.qty - Math.min(c.have, c.qty)} × ${esc(c.name)} ${esc(numLabel(c))}</li>`).join("") || `<li>${t("nothing")}</li>`}</ul></div>`;
+};
+
+// Cuando varias cartas pueden ser la de la lista, se muestran las fotos para elegir
+const MAX_PICKS = 60;
+function importPicks(d, i) {
+  const cs = d.cards.filter(c => c._cands);
+  if (!cs.length) return "";
+  return `<details class="picks" open><summary>${t("pickTitle", { n: cs.length })}</summary><p>${t("pickHint")}</p>${cs.map(c => {
+    const list = c._cands.slice(0, MAX_PICKS), mixed = list.some(x => x.name !== list[0].name);
+    return `<div class="which" data-deck="${i}" data-uid="${c.uid}"><b>${c.qty} × ${esc(c.name)}</b> <small>${t("pickN", { n: c._cands.length })}</small>
+      <div class="pick-row">${list.map(x => {
+        const si = setInfo(x.id), nl = numLabel({ number: x.localId, setTotal: si.total });
+        return `<button type="button" class="pick-opt" data-pick="${esc(x.id)}" aria-pressed="${x.id === c.id}" aria-label="${esc(`${x.name} ${nl} ${si.name || ""}`)}">
+          <span class="img">${x.image ? `<img loading="lazy" src="${esc(x.image)}/low.webp" alt="">` : t("noPhoto")}</span>
+          ${mixed ? `<b>${esc(x.name)}</b>` : ""}<b>${esc(nl)}</b><small>${esc(si.name || "")}</small></button>`;
+      }).join("")}</div></div>`;
+  }).join("")}</details>`;
+}
+$("#importPreview").addEventListener("click", async e => {
+  const b = e.target.closest("[data-pick]"); if (!b) return;
+  const box = b.closest(".which"), d = pending[+box.dataset.deck], c = d?.cards.find(x => x.uid === box.dataset.uid), id = b.dataset.pick;
+  if (!c) return;
+  const mark = () => box.querySelectorAll("[data-pick]").forEach(x => x.setAttribute("aria-pressed", x.dataset.pick === (c._pick || c.id)));
+  c._pick = id; mark();
+  $("#importApply").disabled = true;
+  try {
+    const det = await cardDetail(id);
+    if (c._pick === id) { delete c.price; fillCard(c, det); }
+  } catch { if (c._pick === id) toast(t("pickErr")); }
+  if (c._pick !== id) return;
+  delete c._pick; mark();
+  box.closest(".imp-deck").querySelector(".imp-cols").innerHTML = importCols(d);
+  $("#importApply").disabled = pending.some(x => x.cards.some(y => y._pick));
+});
 
 function showPreview(loading) {
   $("#importStep1").hidden = true; $("#importStep2").hidden = false;
@@ -1168,7 +1272,6 @@ function showPreview(loading) {
   $("#importPreview").innerHTML = `<p class="hint" style="margin:0">${t("previewHint")}</p>` + issuesHtml(globalIssues, "global") + pending.map((d, i) => {
     const iss = pendingIssues[i] || [];
     const exists = db.decks.find(x => x.id === d.id || x.name.toLowerCase() === d.name.toLowerCase());
-    const got = d.cards.filter(c => c.have > 0), miss = d.cards.filter(c => c.have < c.qty);
     const need = d.cards.reduce((a, c) => a + c.qty, 0), have = d.cards.reduce((a, c) => a + Math.min(c.have, c.qty), 0);
     const unresolved = d.cards.filter(c => !c.id).length;
     // tus mazos: se puede agregar solo si no pasa de 60 cartas; los demás se muestran apagados con el motivo
@@ -1188,10 +1291,8 @@ function showPreview(loading) {
       </header>
       ${noFit.length && d.cards.length ? `<p class="hint fit-hint">${esc(t("noFitHint", { names: noFit.map(o => `“${o.x.name}” (${o.n})`).join(", "), b: need }))}</p>` : ""}
       ${issuesHtml(iss)}
-      ${d.cards.length ? `<div class="imp-cols">
-        <div class="got"><h4>${t("gotTitle", { n: have })}</h4><ul>${got.map(c => `<li>${miniImg(c)}${Math.min(c.have, c.qty)} × ${esc(c.name)} ${esc(c.number)}</li>`).join("") || `<li>${t("nothingYet")}</li>`}</ul></div>
-        <div class="miss"><h4>${t("missTitle", { n: need - have })}</h4><ul>${miss.map(c => `<li>${miniImg(c)}${c.qty - Math.min(c.have, c.qty)} × ${esc(c.name)} ${esc(c.number)}</li>`).join("") || `<li>${t("nothing")}</li>`}</ul></div>
-      </div>` : ""}
+      ${importPicks(d, i)}
+      ${d.cards.length ? `<div class="imp-cols">${importCols(d)}</div>` : ""}
     </article>`;
   }).join("");
   $("#importApply").disabled = !pending.some(d => d.cards.length);
@@ -1213,6 +1314,7 @@ $("#importApply").onclick = () => {
   let added = 0, replaced = 0, merged = 0; const msgs = [];
   $("#importPreview").querySelectorAll("[data-imp]").forEach(sel => {
     const d = pending[+sel.dataset.imp], v = sel.value;
+    d.cards = mergeRepeated(d.cards);
     d.cards.forEach(c => Object.keys(c).filter(k => k.startsWith("_")).forEach(k => delete c[k]));
     if (v.startsWith("merge:")) {
       const target = db.decks.find(x => x.id === v.slice(6));
@@ -1242,8 +1344,9 @@ $("#btnPrices").onclick = async () => {
   refreshPrices(true);
 };
 
-/* ---------- archivo JSON vinculado (Chrome / Edge) ---------- */
+/* ---------- guardado automático en un archivo (Chrome / Edge de computadora) ---------- */
 const FS_OK = "showSaveFilePicker" in window;
+$("#btnFile").hidden = !FS_OK;
 let fileHandle = null, fileOk = false;
 
 function idb(mode, fn) {
@@ -1283,7 +1386,6 @@ function showSaveState(justWrote) {
   else el.textContent = t("savedLocal");
 }
 $("#btnFile").onclick = async () => {
-  if (!FS_OK) return notify(t("fileTitle"), t("fileUnsupported"));
   if (fileHandle && !fileOk) {
     fileOk = (await fileHandle.requestPermission({ mode: "readwrite" })) === "granted";
     if (fileOk) { await writeLinkedFile(); toast(t("fileReconnected")); }
