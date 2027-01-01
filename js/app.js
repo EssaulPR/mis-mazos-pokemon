@@ -7,6 +7,7 @@
 "use strict";
 
 const API = "https://api.tcgdex.net/v2/en";
+const API_ES = "https://api.tcgdex.net/v2/es";   // las mismas cartas con el nombre en español
 const RATE_URL = "https://open.er-api.com/v6/latest/USD";
 const KEY = "mis-mazos-v1";
 const RATE_KEY = "mis-mazos-rates";
@@ -14,6 +15,7 @@ const SETS_KEY = "mis-mazos-sets";
 const LANG_KEY = "mis-mazos-lang";
 const PRICE_MAX_AGE = 24 * 3600e3;   // precios: se refrescan solos si tienen más de 24 h
 const RATE_MAX_AGE = 12 * 3600e3;
+const DECK_SIZE = 60;
 const CAT_ORDER = ["pokemon", "trainer", "energy"];
 
 /* ---------- idioma ---------- */
@@ -22,7 +24,8 @@ let lang = localStorage.getItem(LANG_KEY) || "es";   // español por defecto; ca
 if (!LANGS[lang]) lang = "es";
 function t(key, vars) {
   let s = LANGS[lang][key] ?? LANGS.es[key] ?? key;
-  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+  if (vars) s = s.replace(/\{(\w+)\|([^|}]*)\|([^}]*)\}/g, (m, k, one, many) => (+vars[k] === 1 ? one : many))   // {n|carta|cartas}
+    .replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
   return s;
 }
 const cat = c => t("cat." + c);
@@ -61,9 +64,11 @@ let toastT;
 function toast(msg, ms = 2600) {
   const el = $("#toast");
   el.textContent = msg;
+  // como popover queda encima de cualquier ventana abierta; se vuelve a abrir para subir otra vez al frente
+  if (el.showPopover) { if (el.matches(":popover-open")) el.hidePopover(); el.showPopover(); }
   el.classList.add("show");
   clearTimeout(toastT);
-  if (ms) toastT = setTimeout(() => el.classList.remove("show"), ms);
+  if (ms) toastT = setTimeout(() => { el.classList.remove("show"); if (el.hidePopover) toastT = setTimeout(() => el.hidePopover(), 250); }, ms);
 }
 
 async function getJSON(url, ms = 15000) {
@@ -245,7 +250,7 @@ function deckStats(d) {
     if (p == null) { if (c.qty - h > 0) noPrice++; continue; }
     all$ += p * c.qty; have$ += p * h; miss$ += p * (c.qty - h);
   }
-  return { need, have, miss: need - have, miss$, all$, have$, noPrice, pct: need ? Math.round(have / need * 100) : 0 };
+  return { need, have, miss: need - have, miss$, all$, have$, noPrice, pct: Math.round(have / Math.max(need, DECK_SIZE) * 100) };
 }
 
 function renderSide() {
@@ -254,7 +259,7 @@ function renderSide() {
     return `<li class="deck-item ${d.id === ui.current && ui.view === "deck" ? "active" : ""}" data-deck="${esc(d.id)}">
       <b>${esc(d.name)}</b>
       <div class="bar"><i style="width:${s.pct}%"></i></div>
-      <small>${t("sideStats", { h: s.have, n: s.need, m: fmt(s.miss$) })}</small>
+      <small>${s.need < DECK_SIZE ? t("sideShort", { h: s.have, n: s.need }) : t("sideStats", { h: s.have, n: s.need, m: fmt(s.miss$) })}</small>
     </li>`;
   }).join("") || `<li class="side-empty">${t("sideEmpty")}</li>`;
   $("#btnShopping").classList.toggle("on", ui.view === "shop");
@@ -263,7 +268,8 @@ function renderSide() {
 /* ---------- render: mazo ---------- */
 function warnings(d) {
   const w = [], s = deckStats(d);
-  if (s.need !== 60) w.push(t("warn60", { n: s.need }));
+  if (s.need < DECK_SIZE) w.push(t("warnShort", { n: DECK_SIZE - s.need }));
+  if (s.need > DECK_SIZE) w.push(t("warnOver", { n: s.need - DECK_SIZE }));
   const byName = {};
   d.cards.forEach(c => { if (!c.basicEnergy) byName[c.name] = (byName[c.name] || 0) + c.qty; });
   Object.entries(byName).filter(([, n]) => n > 4).forEach(([name, n]) => w.push(t("warnMax", { n, name })));
@@ -351,7 +357,8 @@ function renderDeck() {
     </div>
     <textarea class="notes" id="deckNotes" rows="2" placeholder="${esc(t("notesPh"))}">${esc(d.notes || "")}</textarea>
     <div class="stats">
-      <div class="stat"><span>${t("statHave")}</span><b>${t("ofN", { h: s.have, n: s.need })}</b> <small>(${s.pct}%)</small></div>
+      <div class="stat"><span>${t("statDeck")}</span><b>${t("ofN", { h: s.need, n: DECK_SIZE })}</b> <small>${t("cardsWord")}</small></div>
+      <div class="stat"><span>${t("statHave")}</span><b>${t("ofN", { h: s.have, n: s.need })}</b></div>
       <div class="stat"><span>${t("statMissing")}</span><b>${t("cardsN", { n: s.miss })}</b></div>
       <div class="stat money"><span>${t("statMissCost")}</span><b>${fmt(s.miss$)}</b></div>
       <div class="stat money"><span>${t("statValue")}</span><b>${fmt(s.all$)}</b></div>
@@ -414,7 +421,7 @@ function renderShop() {
     return `<details class="shop-deck" data-open="${esc(d.id)}" ${ui.open.has(d.id) ? "open" : ""}>
       <summary>
         <b>${esc(d.name)}</b>
-        <span class="pill">${s.miss ? t("missingCards", { n: s.miss }) : t("deckComplete")}</span>
+        <span class="pill">${s.miss ? t("missingCards", { n: s.miss }) : s.need < DECK_SIZE ? t("deckShort", { n: s.need }) : t("deckComplete")}</span>
         <span class="grow"></span>
         <b class="money-txt">${fmt(s.miss$)}</b>
       </summary>
@@ -625,7 +632,13 @@ $("#main").addEventListener("click", e => {
   const row = tg.closest(".card"); if (!row) return;
   const c = d.cards.find(x => x.uid === row.dataset.uid); if (!c) return;
   const act = tg.closest("[data-act]")?.dataset.act;
-  if (act === "plus" || act === "minus") {
+  if (act === "plus" && c.have >= c.qty) {   // ya están todas: quizá quiere llevar otra
+    if (c.qty >= 60) return;
+    askConfirm(t("moreQ", { n: c.qty + 1, name: c.name }), t("moreText", { n: c.qty }), t("moreBtn", { n: c.qty + 1 })).then(ok => {
+      if (!ok) return;
+      c.qty++; c.have = c.qty; touch(d); save(); render();
+    });
+  } else if (act === "plus" || act === "minus") {
     c.have = clamp(Math.min(c.have, c.qty) + (act === "plus" ? 1 : -1), 0, c.qty);
     touch(d); save(); render();
   } else if (act === "zoom") {
@@ -650,7 +663,8 @@ let search = { list: [], shown: 0, swap: null };
 function openSearch(swapCard = null) {
   search.swap = swapCard;
   $("#searchTitle").textContent = swapCard ? t("searchSwap", { name: swapCard.name }) : t("searchAdd", { deck: deck().name });
-  $("#btnManual").hidden = !!swapCard;
+  $("#btnManual").hidden = $("#energyChips").hidden = !!swapCard;
+  showEnergies();
   $("#searchInput").value = swapCard ? swapCard.name : "";
   $("#searchResults").innerHTML = "";
   $("#searchMore").hidden = true;
@@ -661,9 +675,26 @@ function openSearch(swapCard = null) {
 
 function parseQuery(q) {
   q = q.trim().replace(/\s+/g, " ");
-  const m = q.match(/^(.*?)\s*#?\b([A-Za-z]{0,4}\d{1,3}[a-z]?)(?:\s*\/\s*\d+)?$/);
-  if (m && m[1] && /\d/.test(m[2])) return { name: m[1].trim(), num: m[2] };
-  return { name: q, num: null };
+  const only = q.match(/^#?([A-Za-z]{0,4}\d{1,3}[a-z]?)(?:\s*\/\s*(\d+))?$/);
+  if (only) return { name: "", num: only[1], total: +only[2] || null };
+  const m = q.match(/^(.*?)\s*#?\b([A-Za-z]{0,4}\d{1,3}[a-z]?)(?:\s*\/\s*(\d+))?$/);
+  if (m && m[1] && /\d/.test(m[2])) return { name: m[1].trim(), num: m[2], total: +m[3] || null };
+  return { name: q, num: null, total: null };
+}
+
+// Energías básicas, como las diría alguien en español o en inglés
+const ENERGIES = {
+  Lightning: /^(rayos?|electric[ao]?|electricidad|relampago|lightning)$/, Fire: /^(fuego|fire)$/, Water: /^(agua|water)$/,
+  Grass: /^(plantas?|hierba|grass)$/, Psychic: /^(psiquic[ao]|psychic)$/, Fighting: /^(lucha|pelea|fighting)$/,
+  Darkness: /^(oscur[ao]|oscuridad|siniestr[ao]|dark|darkness)$/, Metal: /^(metal|metalic[ao]|acero|steel)$/, Fairy: /^(hadas?|fairy)$/,
+};
+const isBasicEnergy = name => Object.keys(ENERGIES).some(k => name === `${k} Energy`);
+function energyName(name) {   // "energía rayo", "Basic Lightning Energy" → "Lightning Energy"; lo demás queda igual
+  const words = String(name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  if (!words.some(w => /^(energias?|energy|energies)$/.test(w))) return name;
+  const rest = words.filter(w => !/^(energias?|energy|energies|basic[ao]?s?|de|tipo)$/.test(w));
+  const k = rest.length === 1 && Object.keys(ENERGIES).find(x => ENERGIES[x].test(rest[0]));
+  return k ? `${k} Energy` : rest.length ? name : "Energy";
 }
 const sameNum = (a, b) => {
   const na = parseInt(String(a).replace(/\D/g, ""), 10), nb = parseInt(String(b).replace(/\D/g, ""), 10);
@@ -671,31 +702,42 @@ const sameNum = (a, b) => {
 };
 
 async function apiSearch(name, num) {
-  const tryName = async n => {
-    let url = `${API}/cards?name=${encodeURIComponent(n)}`;
-    if (num) url += `&localId=${encodeURIComponent(String(num).replace(/^0+(?=\d)/, ""))}`;
-    return getJSON(url);
+  name = energyName(name);
+  const tryName = async (n, api = API) => {
+    const q = [];
+    if (n) q.push(`name=${encodeURIComponent(n)}`);
+    if (num) q.push(`localId=${encodeURIComponent(String(num).replace(/^0+(?=\d)/, ""))}`);
+    return getJSON(`${api}/cards?${q.join("&")}`);
   };
   let list = await tryName(name);
   if (!list.length && /poke(?!é)/i.test(name)) list = await tryName(name.replace(/poke/gi, "Poké"));
   if (!list.length && /^basic /i.test(name)) list = await tryName(name.replace(/^basic /i, ""));
+  if (!list.length && name) {   // todo pegado: "ultraball", "mewex"
+    const apart = name.replace(/([a-zà-ÿ]{3,}?)(ball|candy|energy|vmax|vstar|ex|gx)(?![a-zà-ÿ])/gi, "$1 $2");
+    if (apart !== name) list = await tryName(apart.replace(/poke /gi, "Poké "));
+  }
+  if (!list.length && name) list = await tryName(name, API_ES).catch(() => []);   // nombre en español: "Nido Ball"
   list = list.filter(c => !isPocket(c.id));
   if (num) list = list.filter(c => sameNum(c.localId, num));
   const low = name.toLowerCase();
   return list.sort((a, b) =>
     (b.name.toLowerCase() === low) - (a.name.toLowerCase() === low) ||
+    (low === "energy" ? isBasicEnergy(b.name) - isBasicEnergy(a.name) : 0) ||
     (setInfo(b.id).order ?? -1) - (setInfo(a.id).order ?? -1));
 }
 
 async function runSearch() {
   const q = $("#searchInput").value;
   if (!q.trim()) return;
-  const { name, num } = parseQuery(q);
+  const { name, num, total } = parseQuery(q);
+  $("#searchMore").hidden = true;
+  if (!name && !total) { $("#searchResults").innerHTML = `<p class="hint">${esc(t("onlyNumber", { q }))}</p>`; return; }
   $("#searchResults").innerHTML = Captura.html(t("searching"));
   $("#searchMore").hidden = true;
   try {
     await setsReady;
-    search.list = await apiSearch(name, num);
+    const list = await apiSearch(name, num), exact = total ? list.filter(x => setInfo(x.id).total === total) : list;
+    search.list = exact.length || !name ? exact : list;
   } catch (e) {
     $("#searchResults").innerHTML = `<p class="hint">${esc(t("searchErr", { e: e.message }))}</p>`;
     return;
@@ -719,6 +761,7 @@ function showMore() {
     </button>`;
   }).join(""));
   $("#searchMore").hidden = search.shown >= search.list.length;
+  markInDeck();
   pool(next, 6, async c => {
     const el = box.querySelector(`[data-price="${CSS.escape(c.id)}"]`);
     try {
@@ -729,7 +772,18 @@ function showMore() {
   });
 }
 
-$("#searchGo").onclick = runSearch;
+// Marca en los resultados las cartas que ya están en el mazo
+function markInDeck() {
+  const d = deck();
+  $("#searchResults").querySelectorAll(".res").forEach(el => {
+    const c = d?.cards.find(x => x.id === el.dataset.id);
+    el.querySelector(".in-deck")?.remove();
+    if (c) el.insertAdjacentHTML("beforeend", `<span class="in-deck">${esc(t("inDeck", { n: c.qty }))}</span>`);
+  });
+}
+
+$("#searchGo").onclick = () => runSearch();
+$("#searchInput").addEventListener("focus", e => e.target.select());   // listo para escribir la siguiente
 $("#searchInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runSearch(); } });
 $("#searchMore").onclick = showMore;
 $("#searchResults").addEventListener("click", async e => {
@@ -759,8 +813,11 @@ $("#btnManual").onclick = () => {
   $("#dlgSearch").close(); openCard(c, true);
 };
 
+const showEnergies = () => { $("#energyChips").innerHTML = `<span>${t("energyChips")}</span>` + Object.keys(ENERGIES).filter(k => k !== "Fairy").map(k => `<button type="button" class="btn sm" data-energy="${k} Energy">${t("en." + k)}</button>`).join(""); };
+$("#energyChips").addEventListener("click", e => { const b = e.target.closest("[data-energy]"); if (b) { $("#searchInput").value = b.dataset.energy; runSearch(); } });
+
 /* ---------- editar carta ---------- */
-let editing = null, editingNew = false;
+let editing = null, editingNew = false, baseQty = 1;
 function openCard(c, isNew = false) {
   editing = c; editingNew = isNew;
   const f = $("#cardForm");
@@ -768,7 +825,7 @@ function openCard(c, isNew = false) {
   $("#cardSave").textContent = isNew ? t("addToDeck") : t("save");
   $("#cardDelete").hidden = isNew; $("#cardSwap").hidden = isNew;
   f.name.value = c.name; f.set.value = c.set || ""; f.number.value = c.number || "";
-  f.qty.value = c.qty; f.have.value = Math.min(c.have, c.qty);
+  f.qty.value = baseQty = c.qty; f.have.value = Math.min(c.have, c.qty);
   f.category.value = c.category; f.note.value = c.note || "";
   f.manualPrice.value = c.manualPrice ?? "";
   const vs = c.price?.variants || [];
@@ -782,6 +839,12 @@ function openCard(c, isNew = false) {
     : t("priceNone");
   $("#dlgCard").showModal();
 }
+// Si tienes más de las que lleva el mazo, "Cuántas lleva" sube junto con "Cuántas ya tienes"
+$("#cardForm").addEventListener("input", e => {
+  const f = e.currentTarget, n = el => clamp(parseInt(el.value, 10) || 0, 0, 60);
+  if (e.target === f.qty) baseQty = Math.max(1, n(f.qty));
+  if (e.target === f.have) f.qty.value = Math.max(baseQty, n(f.have));
+});
 $("#cardForm").addEventListener("submit", e => {
   e.preventDefault();
   const f = e.target, c = editing, d = deck();
@@ -799,6 +862,7 @@ $("#cardForm").addEventListener("submit", e => {
   if (editingNew) { d.cards.push(c); editingNew = false; toast(t("added", { q: c.qty, name: c.name + (c.number ? " " + c.number : "") })); }
   touch(d); save(); render();
   $("#dlgCard").close();
+  markInDeck();
 });
 async function removeCard(d, c) {
   if (!await askConfirm(t("delCardQ", { name: c.name }), t("delCardText", { n: c.qty }), t("delCardBtn"), true)) return false;
@@ -807,7 +871,7 @@ async function removeCard(d, c) {
   return true;
 }
 $("#cardDelete").onclick = async () => {
-  if (await removeCard(deck(), editing)) $("#dlgCard").close();
+  if (await removeCard(deck(), editing)) { $("#dlgCard").close(); markInDeck(); }
 };
 $("#cardSwap").onclick = () => { $("#dlgCard").close(); openSearch(editing); };
 
@@ -1168,6 +1232,7 @@ function fillCard(c, det) {
 
 // Cartas que pueden ser la que escribió la persona, la más probable primero. Si algo no cuadra lo anota en c._doubt
 async function findCard(c) {
+  c.name = energyName(c.name);
   const narrow = (list, ok) => { const l = list.filter(ok); return l.length ? l : null; };
   let num = c.number || null, list = await apiSearch(c.name, num);
   if (!list.length) {
@@ -1192,7 +1257,14 @@ async function findCard(c) {
     c._set = c.set;
     if (l) list = l; else if (list.length) c._doubt = c._doubt || (ids.length ? "vSetMiss" : "vSetUnknown");
   }
-  return list.sort((a, b) => !!b.image - !!a.image);   // mejor proponer una que tenga foto
+  return isBasicEnergy(c.name) ? list : list.sort((a, b) => !!b.image - !!a.image);   // mejor proponer una que tenga foto
+}
+
+// Las Energías básicas sirven igual: se toma la más barata de las recientes
+async function cheapest(list) {
+  const ds = (await Promise.all(list.filter(x => !x.id.startsWith("tk-")).slice(0, 12).map(x => cardDetail(x.id).catch(() => null)))).filter(Boolean);
+  const priced = ds.map(d => ({ d, p: unitPrice({ price: priceFromDetail(d) }) })).filter(x => x.p != null).sort((a, b) => a.p - b.p);
+  return priced[0]?.d || ds[0] || cardDetail(list[0].id);
 }
 
 // Completa solo lo que falta (set, tipo, foto, precio) buscando cada carta en TCGdex
@@ -1204,12 +1276,11 @@ async function completeCards(cards, onStep) {
       if (c.id) det = await cardDetail(c.id);
       else {
         const list = await findCard(c);
-        if (list[0]) det = await cardDetail(list[0].id);
-        if (list.length > 1) c._cands = list;
+        if (list.length > 1 && isBasicEnergy(list[0].name)) det = await cheapest(list);
+        else if (list[0]) { det = await cardDetail(list[0].id); if (list.length > 1) c._cands = list; }
       }
       c._notFound = !det;
       if (det) fillCard(c, det);
-      if (c.basicEnergy) delete c._cands;   // cualquier Energía básica sirve igual
     } catch { c._net = true; }
     onStep();
   });
@@ -1217,11 +1288,28 @@ async function completeCards(cards, onStep) {
 
 const miniImg = c => c.image ? `<img class="tiny" loading="lazy" src="${esc(c.image)}/low.webp" alt="">` : `<span class="tiny"></span>`;
 
+const impPrice = (c, n) => { const p = unitPrice(c); return p == null ? "" : `<span class="p">${fmt(p * n)}</span>`; };
+function importPills(d) {
+  const s = deckStats(d), unresolved = d.cards.filter(c => !c.id).length;
+  return `<span class="pill">${t("pCards", { n: s.need })}</span><span class="pill">${t("pHave", { n: s.have })}</span><span class="pill">${t("pMiss", { n: s.miss })}</span>
+        ${s.miss$ ? `<span class="pill">${t("pCost", { m: fmt(s.miss$) })}</span>` : ""}
+        ${unresolved ? `<span class="pill" title="${esc(t("pUnresolvedTitle"))}">${t("pUnresolved", { n: unresolved })}</span>` : ""}`;
+}
+// Vuelve a pintar cuentas y columnas de un mazo sin perder lo demás
+function refreshImport(box, d) {
+  box.querySelector(".imp-pills").innerHTML = importPills(d);
+  box.querySelector(".imp-cols").innerHTML = importCols(d);
+}
+// Precio debajo de cada foto, solo de las que se alcanzan a ver
+const pickPrices = new IntersectionObserver(es => es.filter(e => e.isIntersecting).forEach(async ({ target }) => {
+  pickPrices.unobserve(target);
+  try { const p = unitPrice({ price: priceFromDetail(await cardDetail(target.dataset.pick)) }); target.querySelector(".p").textContent = p == null ? t("noPrice") : fmt(p); } catch {}
+}));
 const importCols = d => {
   const got = d.cards.filter(c => c.have > 0), miss = d.cards.filter(c => c.have < c.qty);
   const need = d.cards.reduce((a, c) => a + c.qty, 0), have = d.cards.reduce((a, c) => a + Math.min(c.have, c.qty), 0);
-  return `<div class="got"><h4>${t("gotTitle", { n: have })}</h4><ul>${got.map(c => `<li>${miniImg(c)}${Math.min(c.have, c.qty)} × ${esc(c.name)} ${esc(numLabel(c))}</li>`).join("") || `<li>${t("nothingYet")}</li>`}</ul></div>
-        <div class="miss"><h4>${t("missTitle", { n: need - have })}</h4><ul>${miss.map(c => `<li>${miniImg(c)}${c.qty - Math.min(c.have, c.qty)} × ${esc(c.name)} ${esc(numLabel(c))}</li>`).join("") || `<li>${t("nothing")}</li>`}</ul></div>`;
+  return `<div class="got"><h4>${t("gotTitle", { n: have })}</h4><ul>${got.map(c => `<li>${miniImg(c)}${Math.min(c.have, c.qty)} × ${esc(c.name)} ${esc(numLabel(c))}${impPrice(c, Math.min(c.have, c.qty))}</li>`).join("") || `<li>${t("nothingYet")}</li>`}</ul></div>
+        <div class="miss"><h4>${t("missTitle", { n: need - have })}</h4><ul>${miss.map(c => `<li>${miniImg(c)}${c.qty - Math.min(c.have, c.qty)} × ${esc(c.name)} ${esc(numLabel(c))}${impPrice(c, missOf(c))}</li>`).join("") || `<li>${t("nothing")}</li>`}</ul></div>`;
 };
 
 // Cuando varias cartas pueden ser la de la lista, se muestran las fotos para elegir
@@ -1236,7 +1324,7 @@ function importPicks(d, i) {
         const si = setInfo(x.id), nl = numLabel({ number: x.localId, setTotal: si.total });
         return `<button type="button" class="pick-opt" data-pick="${esc(x.id)}" aria-pressed="${x.id === c.id}" aria-label="${esc(`${x.name} ${nl} ${si.name || ""}`)}">
           <span class="img">${x.image ? `<img loading="lazy" src="${esc(x.image)}/low.webp" alt="">` : t("noPhoto")}</span>
-          ${mixed ? `<b>${esc(x.name)}</b>` : ""}<b>${esc(nl)}</b><small>${esc(si.name || "")}</small></button>`;
+          ${mixed ? `<b>${esc(x.name)}</b>` : ""}<b>${esc(nl)}</b><small>${esc(si.name || "")}</small><span class="p">…</span></button>`;
       }).join("")}</div></div>`;
   }).join("")}</details>`;
 }
@@ -1253,7 +1341,7 @@ $("#importPreview").addEventListener("click", async e => {
   } catch { if (c._pick === id) toast(t("pickErr")); }
   if (c._pick !== id) return;
   delete c._pick; mark();
-  box.closest(".imp-deck").querySelector(".imp-cols").innerHTML = importCols(d);
+  refreshImport(box.closest(".imp-deck"), d);
   $("#importApply").disabled = pending.some(x => x.cards.some(y => y._pick));
 });
 
@@ -1272,16 +1360,14 @@ function showPreview(loading) {
   $("#importPreview").innerHTML = `<p class="hint" style="margin:0">${t("previewHint")}</p>` + issuesHtml(globalIssues, "global") + pending.map((d, i) => {
     const iss = pendingIssues[i] || [];
     const exists = db.decks.find(x => x.id === d.id || x.name.toLowerCase() === d.name.toLowerCase());
-    const need = d.cards.reduce((a, c) => a + c.qty, 0), have = d.cards.reduce((a, c) => a + Math.min(c.have, c.qty), 0);
-    const unresolved = d.cards.filter(c => !c.id).length;
+    const need = d.cards.reduce((a, c) => a + c.qty, 0);
     // tus mazos: se puede agregar solo si no pasa de 60 cartas; los demás se muestran apagados con el motivo
     const mine = db.decks.map(x => ({ x, n: x.cards.reduce((a, c) => a + c.qty, 0) }));
     const fits = mine.filter(o => o.n + need <= 60), noFit = mine.filter(o => o.n + need > 60);
     return `<article class="imp-deck">
       <header>
         <b>${esc(d.name)}</b>
-        <span class="pill">${t("pCards", { n: need })}</span><span class="pill">${t("pHave", { n: have })}</span><span class="pill">${t("pMiss", { n: need - have })}</span>
-        ${unresolved ? `<span class="pill" title="${esc(t("pUnresolvedTitle"))}">${t("pUnresolved", { n: unresolved })}</span>` : ""}
+        <span class="imp-pills">${importPills(d)}</span>
         <span class="grow"></span>
         ${!d.cards.length ? `<span class="pill bad">${t("cantImport")}</span>` : `<select data-imp="${i}">
           <option value="new">${t("addNew")}</option>
@@ -1295,6 +1381,7 @@ function showPreview(loading) {
       ${d.cards.length ? `<div class="imp-cols">${importCols(d)}</div>` : ""}
     </article>`;
   }).join("");
+  $("#importPreview").querySelectorAll("[data-pick]").forEach(b => pickPrices.observe(b));
   $("#importApply").disabled = !pending.some(d => d.cards.length);
 }
 
