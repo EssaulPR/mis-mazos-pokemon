@@ -47,6 +47,7 @@ function setLang(l) {
   if (!LANGS[l] || l === lang) return;
   lang = l;
   localStorage.setItem(LANG_KEY, l);
+  translateExamples(); save();
   applyStatic(); showRate(); showSaveState(); render();
 }
 
@@ -101,6 +102,14 @@ function load() {
   } catch (e) { console.warn(e); }
   loadExample(); // primera vez: carga el mazo de ejemplo
 }
+// El mazo de ejemplo no cuenta como propio, mientras conserve su nombre
+const isExample = d => /^desfile-de-pikachu(-|$)/.test(d.id) && Object.values(LANGS).some(l => l.exName === d.name);
+function translateExamples() {
+  for (const d of db.decks.filter(isExample)) {
+    d.name = t("exName");
+    if (Object.values(LANGS).some(l => l.exNotes === d.notes)) d.notes = t("exNotes");
+  }
+}
 function loadExample() {
   if (!window.EJEMPLO) return;
   const ex = JSON.parse(JSON.stringify(window.EJEMPLO));
@@ -110,6 +119,7 @@ function loadExample() {
     ui.current = d.id;
   }
   ui.view = "deck";
+  translateExamples();
   save();
 }
 
@@ -347,12 +357,13 @@ function renderDeck() {
   const emptyDeck = `<div class="empty-deck"><span class="w-ico big">🃏</span><h3>${t("deckEmptyTitle")}</h3><p>${t("deckEmptyText")}</p><button class="btn primary" data-add>${t("addCard")}</button></div>`;
 
   main.innerHTML = `
+  ${isExample(d) ? `<p class="example-note"><span>${t("exampleNote")}</span><button class="btn sm" data-deck-act="del">${t("exampleDel")}</button></p>` : ""}
   <section class="deck-head">
     <div class="title-row">
       <input class="deck-name" id="deckName" value="${esc(d.name)}" aria-label="${esc(t("deckNameAria"))}">
       <button class="btn sm" data-deck-act="dup">${t("dup")}</button>
       <button class="btn sm" data-deck-act="export">${t("exportDeck")}</button>
-      <button class="btn sm" data-deck-act="copy">${t("copyList")}</button>
+      <button class="btn sm" data-deck-act="copy">${t("copyDeck")}</button>
       <button class="btn sm danger" data-deck-act="del">${t("delDeck")}</button>
     </div>
     <textarea class="notes" id="deckNotes" rows="2" placeholder="${esc(t("notesPh"))}">${esc(d.notes || "")}</textarea>
@@ -364,7 +375,7 @@ function renderDeck() {
       <div class="stat money"><span>${t("statValue")}</span><b>${fmt(s.all$)}</b></div>
     </div>
     ${s.noPrice ? `<p class="hint" style="margin:0">${t("noPriceNote", { n: s.noPrice })}</p>` : ""}
-    ${w.length && d.cards.length ? `<ul class="warns">${w.map(x => `<li>⚠ ${esc(x)}</li>`).join("")}</ul>` : ""}
+    ${w.length && d.cards.length ? `<ul class="warns">${w.map((x, i) => `<li>⚠ ${esc(x)}${!i && s.need < DECK_SIZE ? ` <button class="link" data-add>${t("addCard")}</button>` : ""}</li>`).join("")}</ul>` : ""}
   </section>
   <div class="toolbar">
     <button class="btn primary" data-add>${t("addCard")}</button>
@@ -377,11 +388,12 @@ function renderDeck() {
 }
 
 /* ---------- render: lista de compras ---------- */
+const shopDecks = () => { const own = db.decks.filter(d => !isExample(d)); return own.length ? own : db.decks; };   // el ejemplo solo cuenta si no hay otro
 const missOf = c => c.qty - Math.min(c.have, c.qty);
 const byCat = (a, b) => CAT_ORDER.indexOf(a.c.category) - CAT_ORDER.indexOf(b.c.category) || a.c.name.localeCompare(b.c.name);
 function shoppingRows() {   // todo junto, sumando la misma carta de varios mazos
   const map = new Map();
-  for (const d of db.decks) for (const c of d.cards) {
+  for (const d of shopDecks()) for (const c of d.cards) {
     const miss = missOf(c);
     if (miss <= 0) continue;
     const k = c.id || `${c.name}|${c.set}|${c.number}`;
@@ -416,7 +428,8 @@ function renderShop() {
   const vd = db.decks.find(d => d.id === ui.valueDeck);
   const vs = vd && deckStats(vd);
 
-  const perDeck = db.decks.map(d => {
+  const mine = shopDecks();
+  const perDeck = mine.map(d => {
     const rows = deckMissRows(d), s = deckStats(d);
     return `<details class="shop-deck" data-open="${esc(d.id)}" ${ui.open.has(d.id) ? "open" : ""}>
       <summary>
@@ -432,7 +445,7 @@ function renderShop() {
   $("#main").innerHTML = `<section class="shop">
     <div class="deck-head">
       <div class="title-row"><h2 style="flex:1">${t("shopTitle")}</h2><button class="btn sm" id="copyShop">${t("copyList")}</button></div>
-      <p class="hint" style="margin:0">${t("shopHint")}</p>
+      <p class="hint" style="margin:0">${t("shopHint")}${mine.length < db.decks.length ? " " + t("shopNoExample") : ""}</p>
       <div class="stats">
         <div class="stat"><span>${t("shopCount")}</span><b>${n}</b></div>
         <div class="stat money"><span>${t("shopTotal")}</span><b>${fmt(total)}</b></div>
@@ -441,7 +454,7 @@ function renderShop() {
 
     <h3 class="sec">${t("byDeck")} <small>${t("byDeckHint")}</small></h3>
     ${perDeck || `<div class="empty">${t("noDecks")}</div>`}
-    ${db.decks.length > 1 && all.length ? `<details class="shop-deck" data-open="__all" ${ui.open.has("__all") ? "open" : ""}>
+    ${mine.length > 1 && all.length ? `<details class="shop-deck" data-open="__all" ${ui.open.has("__all") ? "open" : ""}>
       <summary><b>${t("allTogether")}</b><span class="pill">${t("cardsN", { n })}</span><span class="grow"></span><b class="money-txt">${fmt(total)}</b></summary>
       <p class="hint">${t("allTogetherHint")}</p>
       ${shopTable(all, true)}
@@ -487,7 +500,7 @@ function deckText(d) {
 function shopText() {
   const out = [t("shopListTitle")];
   let tot = 0;
-  for (const d of db.decks) {
+  for (const d of shopDecks()) {
     const rows = deckMissRows(d);
     if (!rows.length) continue;
     out.push("", `${d.name}: ${fmt(deckStats(d).miss$)}`);
@@ -701,6 +714,8 @@ const sameNum = (a, b) => {
   return String(a).toLowerCase() === String(b).toLowerCase() || (!isNaN(na) && na === nb && String(a).replace(/\d/g, "").toLowerCase() === String(b).replace(/\d/g, "").toLowerCase());
 };
 
+const basicByName = name => { const e = energyName(name); return e === "Energy" || isBasicEnergy(e); };
+
 async function apiSearch(name, num) {
   name = energyName(name);
   const tryName = async (n, api = API) => {
@@ -809,7 +824,8 @@ $("#searchResults").addEventListener("click", async e => {
   } finally { b.disabled = false; }
 });
 $("#btnManual").onclick = () => {
-  const c = { uid: uid(), id: null, name: $("#searchInput").value.trim() || t("newCard"), set: "", number: "", setTotal: null, category: "pokemon", basicEnergy: false, qty: 1, have: 0, image: null, note: "" };
+  const name = $("#searchInput").value.trim() || t("newCard");
+  const c = { uid: uid(), id: null, name, set: "", number: "", setTotal: null, category: /energ/i.test(name) ? "energy" : "pokemon", basicEnergy: false, qty: 1, have: 0, image: null, note: "" };
   $("#dlgSearch").close(); openCard(c, true);
 };
 
@@ -853,6 +869,11 @@ $("#cardForm").addEventListener("submit", e => {
   c.qty = clamp(parseInt(f.qty.value, 10) || 1, 1, 60);
   c.have = clamp(parseInt(f.have.value, 10) || 0, 0, c.qty);
   c.category = f.category.value; c.note = f.note.value.trim();
+  if (!c.id) {   // a mano: las Energías básicas no tienen límite de copias
+    const basic = basicByName(c.name);
+    if (basic) c.category = "energy";
+    c.basicEnergy = basic;
+  }
   if (c.category !== "energy") c.basicEnergy = false;
   const mp = f.manualPrice.value.trim();
   if (mp === "") delete c.manualPrice; else c.manualPrice = Math.max(0, +mp);
@@ -879,6 +900,7 @@ $("#cardSwap").onclick = () => { $("#dlgCard").close(); openSearch(editing); };
 let pending = [];   // mazos leídos, esperando confirmación
 
 function openImport() {
+  importRun++;
   clearImportError();
   $("#importStep1").hidden = false; $("#importStep2").hidden = true;
   $("#importText").value = ""; $("#importFile").value = "";
@@ -893,7 +915,7 @@ $("#importFile").addEventListener("change", e => { const f = e.target.files[0]; 
 async function readFile(f) { $("#importText").value = await f.text(); readImport(f.name); }
 $("#importRead").onclick = () => readImport();
 $("#exList").onclick = () => { $("#importText").value = t("exampleList"); toast(t("exListPasted")); };
-$("#importBack").onclick = () => { $("#importStep1").hidden = false; $("#importStep2").hidden = true; };
+$("#importBack").onclick = () => { importRun++; $("#importStep1").hidden = false; $("#importStep2").hidden = true; };
 
 // ---------- leer y revisar lo que se importa ----------
 // Acepta el formato completo de la página o uno sencillo, en español o inglés:
@@ -921,7 +943,7 @@ const K = {
   decks: ["decks", "mazos"],
 };
 const CARD_KEYS = new Set([...K.name, ...K.set, ...K.number, ...K.qty, ...K.have, ...K.note, ...K.price, ...K.cat, "id", "uid", "settotal", "basicenergy", "image", "price", "variant",
-  "status", "estado", "missing", "faltan"]);   // estos los pone Exportar; al importar se calculan solos
+  "status", "estado", "missing", "faltan", "line", "loose"]);   // estos los pone Exportar; al importar se calculan solos
 const DECK_KEYS = new Set([...K.deckName, ...K.deckNotes, ...K.cards, "id", "createdat", "updatedat"]);
 const SUGGEST = ["mazo", "notas", "cartas", "nombre", "numero", "set", "necesito", "tengo", "nota", "precio", "tipo", "cantidad", "copias",
   "deck", "notes", "cards", "name", "number", "need", "have", "note", "price", "type"];
@@ -959,7 +981,7 @@ function unknownKeys(obj, known, where, issues) {
 }
 
 function normalizeCard(c, idx, issues) {
-  const where = name => t("vCardAt", { i: idx + 1, name: name || "?" });
+  const where = name => c?._line ? t("vLineAt", { i: c._line, name: name || "?" }) : t("vCardAt", { i: idx + 1, name: name || "?" });
   if (typeof c === "string") c = { name: c };
   if (!c || typeof c !== "object" || Array.isArray(c)) { issue(issues, "error", "vCardNotObj", { where: where() }); return null; }
   const name = String(pick(c, ...K.name) ?? "").trim();
@@ -992,7 +1014,7 @@ function normalizeCard(c, idx, issues) {
     note: String(pick(c, ...K.note) ?? ""),
     ...(price != null ? { manualPrice: +price } : {}),
     ...(c.price && typeof c.price === "object" ? { price: c.price } : {}),
-    _w: w, _total: +(num.match(/\/\s*(\d+)\s*$/)?.[1] ?? 0) || null,
+    _w: w, _line: c._line, _loose: c._loose, _total: +(num.match(/\/\s*(\d+)\s*$/)?.[1] ?? 0) || null,
   };
 }
 
@@ -1131,21 +1153,25 @@ const isHeading = s => /^(pok[eé]mon|trainers?|entrenador(es)?|energ(y|ies|[ií
   || /:\s*\$[\d.,]+$/.test(s);   // totales de la lista de compras
 
 // Una carta por línea; la primera puede ser el nombre del mazo. "2 Mew ex 066/128" = necesitas 2, "1/2 Mew ex 066/128" = tienes 1 de 2
-function parseList(text, issues) {
+// Si la primera línea no trae cantidad ni número completo puede ser cualquiera de las dos cosas: firstAs dice cuál ("name" o "card")
+function parseList(text, issues, firstAs) {
   const lines = text.split(/\r?\n/).map((s, i) => ({ i: i + 1, s: s.trim().replace(/^[-*•]\s+/, "") })).filter(l => l.s && !isHeading(l.s));
   let name = "";
   const first = lines[0]?.s;
-  if (first && (RE_TITLE_COUNT.test(first) || (!RE_QTY.test(first) && !RE_FULL.test(first) && (!RE_NUM.test(first) || lines.slice(1).some(l => RE_QTY.test(l.s)))))) {
+  const unsure = !!first && !RE_TITLE_COUNT.test(first) && !RE_QTY.test(first) && !RE_FULL.test(first);
+  const anyQty = lines.slice(1).some(l => RE_QTY.test(l.s));
+  const asName = !!first && (RE_TITLE_COUNT.test(first) || (unsure && (firstAs ? firstAs === "name" : !RE_NUM.test(first) || anyQty)));
+  if (asName) {
     name = first.replace(RE_TITLE_COUNT, "").replace(/:$/, "").trim();
     lines.shift();
   }
   const cards = [];
   for (const { i, s } of lines) {
     const m = s.match(RE_QTY), c = splitCard(m ? m[3] : s);
-    if (!c.name || (!m && !c.number)) { issue(issues, "warn", "vBadLine", { i, text: s.slice(0, 60) }); continue; }
-    cards.push({ ...c, qty: m ? +m[2] : 1, have: m?.[1] != null ? +m[1] : 0 });
+    if (!c.name) { issue(issues, "warn", "vBadLine", { i, text: s.slice(0, 60) }); continue; }
+    cards.push({ ...c, qty: m ? +m[2] : 1, have: m?.[1] != null ? +m[1] : 0, _line: i, _loose: !m && !c.number ? s : null });   // _loose: quizá ni es una carta
   }
-  return { name, cards };
+  return { name, cards, asName, anyQty, unsure: unsure ? first : null, saysHave: lines.some(l => RE_QTY.exec(l.s)?.[1] != null) };
 }
 
 // La misma carta dos veces: se juntan. Las que aún hay que elegir esperan hasta el final
@@ -1162,6 +1188,11 @@ function mergeRepeated(cards, skipPicks) {
 
 // Revisiones que solo se pueden hacer después de buscar las cartas
 function checkDeck(d, issues) {
+  d.cards = d.cards.filter(c => {
+    if (!c._loose || !c._notFound || c._net) return true;
+    issue(issues, "warn", "vBadLine", { i: c._line, text: c._loose.slice(0, 60) });
+    return false;
+  });
   for (const c of d.cards) {
     if (c._net) issue(issues, "warn", "vNetErr", { where: c._w });
     else if (c._notFound) issue(issues, "warn", "vNotFound", { where: c._w });
@@ -1179,7 +1210,10 @@ function checkDeck(d, issues) {
 
 let pendingIssues = [], globalIssues = [];
 
-async function readImport(fileName) {
+let importFile, importRun = 0;   // importRun: si se empieza otra lectura, la anterior se descarta
+async function readImport(fileName, firstAs) {
+  importFile = fileName;
+  const run = ++importRun;
   clearImportError();
   const raw = $("#importText").value.trim();
   if (!raw) return showImportError(t("pasteFirst"));
@@ -1207,9 +1241,19 @@ async function readImport(fileName) {
   } else {
     const iss = [];
     await setsReady;
-    const list = parseList(raw, iss);
-    if (!list.cards.length) return showImportError(t("badList"), iss.slice(0, 5).map(x => x.text));
+    if (run !== importRun) return;
+    let list = parseList(raw, iss, firstAs), isCard = !!firstAs;
+    if (list.unsure && !firstAs) {   // ¿nombre del mazo o carta? Se busca; si es una carta y nadie puso cantidades, se toma como carta
+      const n = splitCard(list.unsure).name;
+      isCard = (await apiSearch(n, null).catch(() => [])).some(x => plain(x.name) === plain(energyName(n)));
+      if (run !== importRun) return;
+      const asName = !isCard || (list.asName && list.anyQty);
+      if (asName !== list.asName) { iss.length = 0; list = parseList(raw, iss, asName ? "name" : "card"); }
+    }
+    if (!list.cards.length) { $("#importStep1").hidden = false; $("#importStep2").hidden = true; return showImportError(t("badList"), iss.slice(0, 5).map(x => x.text)); }
     pending = [normalizeDeck({ name: list.name || base || t("importedName"), cards: list.cards }, null, iss)];
+    pending[0]._first = list.unsure && isCard ? { text: list.unsure, asName: list.asName } : null;
+    pending[0]._ask = !list.saysHave;
     pendingIssues = [iss];
   }
   const todo = pending.flatMap(d => d.cards).filter(c => !c.id || !c.image);
@@ -1217,9 +1261,11 @@ async function readImport(fileName) {
     showPreview(true);
     let i = 0;
     const cap = $("#importPreview").querySelector(".cap");
-    await completeCards(todo, () => { i++; Captura.progress(cap, i / todo.length, t("lookingUpN", { i, n: todo.length })); });
+    await completeCards(todo, () => { i++; if (run === importRun) Captura.progress(cap, i / todo.length, t("lookingUpN", { i, n: todo.length })); });
+    if (run !== importRun) return;
     const ok = todo.some(c => !c._net);
     await Captura.finish(cap, ok, t(ok ? "caught" : "fled"));
+    if (run !== importRun) return;
   }
   pending.forEach((d, i) => { if (d.cards.length) checkDeck(d, pendingIssues[i]); else if (!pendingIssues[i].some(x => x.level === "error")) issue(pendingIssues[i], "error", "vNoValidCards"); });
   showPreview();
@@ -1281,6 +1327,7 @@ async function completeCards(cards, onStep) {
       }
       c._notFound = !det;
       if (det) fillCard(c, det);
+      else if (basicByName(c.name)) { c.category = "energy"; c.basicEnergy = true; }
     } catch { c._net = true; }
     onStep();
   });
@@ -1319,7 +1366,7 @@ function importPicks(d, i) {
   if (!cs.length) return "";
   return `<details class="picks" open><summary>${t("pickTitle", { n: cs.length })}</summary><p>${t("pickHint")}</p>${cs.map(c => {
     const list = c._cands.slice(0, MAX_PICKS), mixed = list.some(x => x.name !== list[0].name);
-    return `<div class="which" data-deck="${i}" data-uid="${c.uid}"><b>${c.qty} × ${esc(c.name)}</b> <small>${t("pickN", { n: c._cands.length })}</small>
+    return `<div class="which" data-deck="${i}" data-uid="${c.uid}"><b>${c.qty} × ${esc(c.name)}</b> <small>${t("pickN", { n: c._cands.length })}${c._cands.length > MAX_PICKS ? " · " + t("pickMax", { n: MAX_PICKS }) : ""}</small>
       <div class="pick-row">${list.map(x => {
         const si = setInfo(x.id), nl = numLabel({ number: x.localId, setTotal: si.total });
         return `<button type="button" class="pick-opt" data-pick="${esc(x.id)}" aria-pressed="${x.id === c.id}" aria-label="${esc(`${x.name} ${nl} ${si.name || ""}`)}">
@@ -1328,6 +1375,15 @@ function importPicks(d, i) {
       }).join("")}</div></div>`;
   }).join("")}</details>`;
 }
+$("#importPreview").addEventListener("click", e => {
+  const first = e.target.closest("[data-first]");
+  if (first) return readImport(importFile, first.dataset.first);
+  const own = e.target.closest("[data-own]"); if (!own) return;   // "ya las tengo" / "me faltan", para toda la lista
+  const box = own.parentElement, d = pending[+box.dataset.ownDeck];
+  d.cards.forEach(c => { c.have = own.dataset.own === "1" ? c.qty : 0; });
+  box.querySelectorAll("[data-own]").forEach(b => b.classList.toggle("on", b === own));
+  refreshImport(box.closest(".imp-deck"), d);
+});
 $("#importPreview").addEventListener("click", async e => {
   const b = e.target.closest("[data-pick]"); if (!b) return;
   const box = b.closest(".which"), d = pending[+box.dataset.deck], c = d?.cards.find(x => x.uid === box.dataset.uid), id = b.dataset.pick;
@@ -1362,7 +1418,7 @@ function showPreview(loading) {
     const exists = db.decks.find(x => x.id === d.id || x.name.toLowerCase() === d.name.toLowerCase());
     const need = d.cards.reduce((a, c) => a + c.qty, 0);
     // tus mazos: se puede agregar solo si no pasa de 60 cartas; los demás se muestran apagados con el motivo
-    const mine = db.decks.map(x => ({ x, n: x.cards.reduce((a, c) => a + c.qty, 0) }));
+    const mine = db.decks.filter(x => !isExample(x)).map(x => ({ x, n: x.cards.reduce((a, c) => a + c.qty, 0) }));
     const fits = mine.filter(o => o.n + need <= 60), noFit = mine.filter(o => o.n + need > 60);
     return `<article class="imp-deck">
       <header>
@@ -1375,6 +1431,8 @@ function showPreview(loading) {
           ${exists ? `<optgroup label="${esc(t("replaceGroup"))}"><option value="replace:${esc(exists.id)}">${esc(t("replaceMine", { name: exists.name }))}</option></optgroup>` : ""}
         </select>`}
       </header>
+      ${d._first ? `<p class="imp-ask">${esc(t(d._first.asName ? "firstName" : "firstCard", { text: d._first.text }))} <button type="button" class="btn sm" data-first="${d._first.asName ? "card" : "name"}">${t(d._first.asName ? "firstToCard" : "firstToName")}</button></p>` : ""}
+      ${d._ask && d.cards.length ? `<div class="imp-ask" data-own-deck="${i}">${t("ownQ")} <button type="button" class="btn sm" data-own="1">${t("ownYes")}</button><button type="button" class="btn sm on" data-own="0">${t("ownNo")}</button></div>` : ""}
       ${noFit.length && d.cards.length ? `<p class="hint fit-hint">${esc(t("noFitHint", { names: noFit.map(o => `“${o.x.name}” (${o.n})`).join(", "), b: need }))}</p>` : ""}
       ${issuesHtml(iss)}
       ${importPicks(d, i)}
@@ -1402,6 +1460,7 @@ $("#importApply").onclick = () => {
   $("#importPreview").querySelectorAll("[data-imp]").forEach(sel => {
     const d = pending[+sel.dataset.imp], v = sel.value;
     d.cards = mergeRepeated(d.cards);
+    delete d._first; delete d._ask;
     d.cards.forEach(c => Object.keys(c).filter(k => k.startsWith("_")).forEach(k => delete c[k]));
     if (v.startsWith("merge:")) {
       const target = db.decks.find(x => x.id === v.slice(6));
@@ -1518,6 +1577,7 @@ load();
 render();
 showRate();
 const setsReady = loadSets();
+showSaveState();
 restoreHandle();
 loadRates().then(() => { render(); refreshPrices(false); });
 })();

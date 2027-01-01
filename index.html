@@ -18,7 +18,7 @@
     <span class="logo" aria-hidden="true"></span>
     <div>
       <h1 data-i18n="title">Mis Mazos Pokémon</h1>
-      <p class="sub" id="rateInfo" data-i18n="rateLoading">Cargando tipo de cambio…</p>
+      <p class="sub" data-i18n="tagline">Arma tu mazo, marca las cartas que ya tienes y mira cuánto cuestan las que faltan.</p>
     </div>
   </div>
   <nav class="actions">
@@ -46,6 +46,7 @@
 
   <main id="main" class="main"></main>
 </div>
+<footer class="foot"><p id="rateInfo" data-i18n="rateLoading">Cargando tipo de cambio…</p></footer>
 
 <!-- Buscar carta -->
 <dialog id="dlgSearch" class="dlg wide-dlg">
@@ -141,8 +142,8 @@
   <div id="importStep1">
     <label class="drop" id="dropZone">
       <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
-      <strong data-i18n="dropStrong">Suelta aquí tu lista o tu copia guardada</strong>
-      <span data-i18n="dropSpan">o haz clic para elegirlo</span>
+      <strong data-i18n="dropStrong">Elige un archivo</strong>
+      <span data-i18n="dropSpan">una lista o una copia guardada; también puedes soltarlo aquí</span>
     </label>
     <p class="hint" data-i18n-html="importHintHtml"></p>
     <div class="ex-btns">
