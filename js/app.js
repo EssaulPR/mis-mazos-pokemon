@@ -11,7 +11,7 @@ const API_ES = "https://api.tcgdex.net/v2/es";   // las mismas cartas con el nom
 const RATE_URL = "https://open.er-api.com/v6/latest/USD";
 const KEY = "mis-mazos-v1";
 const RATE_KEY = "mis-mazos-rates";
-const SETS_KEY = "mis-mazos-sets";
+const SETS_KEY = "mis-mazos-sets-2";
 const LANG_KEY = "mis-mazos-lang";
 const PRICE_MAX_AGE = 24 * 3600e3;   // precios: se refrescan solos si tienen más de 24 h
 const RATE_MAX_AGE = 12 * 3600e3;
@@ -232,7 +232,7 @@ async function loadSets() {
     const [list, pocket] = await Promise.all([getJSON(`${API}/sets`), getJSON(`${API}/series/tcgp`).catch(() => ({ sets: [] }))]);
     const skip = new Set(pocket.sets.map(s => s.id));
     const map = {};
-    list.forEach((s, i) => { map[s.id] = { name: s.name, total: s.cardCount?.official, order: i, pocket: skip.has(s.id) }; });
+    list.forEach((s, i) => { map[s.id] = { name: s.name, total: s.cardCount?.official, count: s.cardCount?.total, order: i, pocket: skip.has(s.id) }; });
     sets = { fetched: Date.now(), map };
     localStorage.setItem(SETS_KEY, JSON.stringify(sets));
   } catch (e) { console.warn("sets", e); sets = { fetched: 0, map: {} }; }
@@ -674,20 +674,92 @@ $("#main").addEventListener("change", e => {
 $("#dlgZoom").addEventListener("click", e => { if (e.target.id === "dlgZoom" || e.target.tagName === "IMG") $("#dlgZoom").close(); });
 
 /* ---------- buscador de cartas ---------- */
-let search = { list: [], shown: 0, swap: null };
+const PAGE = 50;
+const NO_FILTERS = { kind: "", type: "", set: "" };
+let search = { list: [], page: 1, swap: null, f: { ...NO_FILTERS } };
+
+// Catálogo para ver y filtrar todas las cartas: js/cartas.json, más las expansiones que hayan salido después (esas se piden a TCGdex)
+const KINDS = { pokemon: "p", item: "ix", supporter: "s", stadium: "d", tool: "t", energy: "be" };   // letras que usa cartas.json
+const KIND_QUERY = { i: "trainerType=Item", t: "trainerType=Tool", s: "trainerType=Supporter", d: "trainerType=Stadium", x: "category=Trainer", b: "energyType=Normal", e: "category=Energy" };
+const TYPES = { G: "Grass", R: "Fire", W: "Water", L: "Lightning", P: "Psychic", F: "Fighting", D: "Darkness", M: "Metal", Y: "Fairy", N: "Dragon", C: "Colorless" };
+let catalogReady, catalog = null;   // catalog: { list, kind: Map(id → letra y tipos) }
+async function fetchSet(id) {
+  const q = x => getJSON(`${API}/cards?set.id=eq:${encodeURIComponent(id)}${x ? "&" + x : ""}`);
+  const list = await q(""), kind = new Map();
+  if (!list.length) return null;
+  const jobs = [...Object.entries(KIND_QUERY), ...Object.entries(TYPES).map(([k, v]) => ["p" + k, `category=Pokemon&types=${v}`])], got = [];
+  await pool(jobs, 4, async ([, x], i) => { got[i] = await q(x); });
+  jobs.forEach(([k], i) => got[i].forEach(c => {
+    const old = kind.get(c.id);
+    if (!old) kind.set(c.id, k); else if (k[0] === "p") kind.set(c.id, old + k[1]);
+  }));
+  return { list, kind };
+}
+function loadCatalog() {
+  return catalogReady ||= (async () => {
+    const [raw] = await Promise.all([getJSON("js/cartas.json", 30000), setsReady]);
+    const bySet = new Map(), kind = new Map(), newer = [];
+    for (const [id, [total, img, cards]] of Object.entries(raw.sets)) {
+      const now = sets?.map[id]?.count;
+      if (now > total) newer.push(id);   // a esa expansión le agregaron cartas
+      bySet.set(id, cards.map(([localId, n, k, pic]) => {
+        const c = { id: `${id}-${localId}`, localId, name: raw.names[n] };
+        if (pic) c.image = pic === 1 ? `${img}/${localId}` : pic;
+        kind.set(c.id, k);
+        return c;
+      }));
+    }
+    for (const [id, x] of Object.entries(sets?.map || {})) if (!raw.sets[id] && !x.pocket && x.count) newer.push(id);
+    const build = () => {
+      const ids = [...bySet.keys()].filter(id => bySet.get(id).length).sort((a, b) => (sets?.map[b]?.order ?? -1) - (sets?.map[a]?.order ?? -1));
+      catalog = { kind, ids, list: ids.flatMap(id => bySet.get(id)) };
+    };
+    await pool(newer.slice(0, 6), 2, async id => {
+      const x = await fetchSet(id).catch(() => null); if (!x) return;
+      bySet.set(id, x.list); x.kind.forEach((v, k) => kind.set(k, v));
+    });
+    build();
+  })().catch(e => { catalogReady = null; console.warn("catalog", e); });
+}
+const energyType = name => energyName(name).replace(" Energy", "");
+function passes(c) {
+  const { kind, type, set } = search.f, k = catalog?.kind.get(c.id) || "";
+  if (set && setIdOf(c.id) !== set) return false;
+  if (kind && !(k && KINDS[kind].includes(k[0]))) return false;
+  if (!type) return true;
+  if (kind === "pokemon") return k.slice(1).includes(type);
+  return type === "special" ? k === "e" : k === "b" && energyType(c.name) === TYPES[type];
+}
+function showFilters() {
+  const f = search.f, chip = (attr, v, on, label) => `<button type="button" class="btn sm ${on ? "on" : ""}" aria-pressed="${on}" data-${attr}="${v}">${esc(label)}</button>`;
+  const types = f.kind === "pokemon" ? Object.keys(TYPES) : f.kind === "energy" ? [..."RWLGPFDMY", "special"] : [];
+  // se cambia el contenido sin perder lo que se había recorrido de lado
+  const fill = (el, html) => { const x = el.scrollLeft; el.innerHTML = html; el.scrollLeft = x; };
+  $("#kindChips").hidden = $("#typeChips").hidden = $("#setFilter").parentElement.hidden = !catalog;
+  if (!catalog) return;
+  fill($("#kindChips"), chip("kind", "", !f.kind, t("fAll")) + Object.keys(KINDS).map(k => chip("kind", k, f.kind === k, t("kind." + k))).join(""));
+  $("#typeChips").hidden = !types.length;
+  fill($("#typeChips"), `<span>${t("typeLabel")}</span>` + chip("type", "", !f.type, t("fAll")) + types.map(k => chip("type", k, f.type === k, k === "special" ? t("special") : t("en." + TYPES[k]))).join(""));
+  $("#setFilter").innerHTML = `<option value="">${esc(t("allSets"))}</option>` + catalog.ids.map(id => `<option value="${esc(id)}" ${id === f.set ? "selected" : ""}>${esc(sets?.map[id]?.name || id)}</option>`).join("");
+  $("#clearFilters").hidden = !(f.kind || f.type || f.set);
+}
+function setFilter(change) {
+  Object.assign(search.f, change);
+  if ("kind" in change) search.f.type = "";
+  showFilters(); runSearch();
+}
 
 function openSearch(swapCard = null, draft = null) {
   searchRun++;
   search.swap = swapCard; search.draft = draft;
   $("#searchTitle").textContent = swapCard ? t("searchSwap", { name: swapCard.name }) : t("searchAdd", { deck: deck().name });
-  $("#btnManual").hidden = $("#energyChips").hidden = !!swapCard;
-  showEnergies();
+  search.f = { ...NO_FILTERS }; search.list = [];
+  $("#btnManual").hidden = !!swapCard;
+  showFilters();
   $("#searchInput").value = swapCard ? swapCard.name : "";
-  $("#searchResults").innerHTML = "";
-  $("#searchMore").hidden = true;
   $("#dlgSearch").showModal();
-  $("#searchInput").focus();
-  if (swapCard) runSearch();
+  if (matchMedia("(pointer:fine)").matches) $("#searchInput").focus();   // en celular el teclado taparía las cartas
+  runSearch();
 }
 
 function parseQuery(q) {
@@ -765,41 +837,53 @@ async function apiSearch(name, num) {
 
 let searchRun = 0;   // si se busca otra cosa antes de terminar, la anterior se descarta
 async function runSearch() {
-  const q = $("#searchInput").value;
-  if (!q.trim()) return;
-  const { name, num, total } = parseQuery(q), run = ++searchRun;
-  $("#searchMore").hidden = true;
-  if (!name && !total) { $("#searchResults").innerHTML = `<p class="hint">${esc(t("onlyNumber", { q }))}</p>`; return; }
-  $("#searchResults").innerHTML = Captura.html(t("searching"));
-  $("#searchMore").hidden = true;
+  const q = $("#searchInput").value.trim(), run = ++searchRun;
+  const { name, num, total } = parseQuery(q);
+  $("#searchPager").innerHTML = ""; $("#searchCount").textContent = "";
+  $("#searchResults").innerHTML = Captura.html(t(catalog || q ? "searching" : "loadingCards"));
+  const hint = html => { $("#searchResults").innerHTML = `<div class="hint no-res">${html}</div>`; };
+  let found;
   try {
-    await setsReady;
-    const list = await apiSearch(name, num);
+    await Promise.all([setsReady, loadCatalog()]);
     if (run !== searchRun) return;
-    const exact = total ? list.filter(x => setInfo(x.id).total === total) : list;
-    search.list = exact.length || !name ? exact : list;
+    showFilters();
+    if (name) {
+      found = await apiSearch(name, num);
+      const exact = total ? found.filter(x => setInfo(x.id).total === total) : found;
+      if (exact.length) found = exact;
+    } else if (catalog) found = num ? catalog.list.filter(c => sameNum(c.localId, num) && (!total || setInfo(c.id).total === total)) : catalog.list;
+    else if (num && total) found = (await apiSearch("", num)).filter(x => setInfo(x.id).total === total);
+    else return hint(`<p>${esc(q ? t("onlyNumber", { q }) : t("catalogErr"))}</p>`);
   } catch (e) {
     if (run !== searchRun) return;
-    $("#searchResults").innerHTML = `<p class="hint">${esc(t("searchErr", { e: e.message }))}</p>`;
-    return;
+    return hint(`<p>${esc(t("searchErr", { e: e.message }))}</p>`);
   }
-  search.shown = 0;
-  if (!search.list.length) {
+  if (run !== searchRun) return;
+  search.list = found.filter(passes); search.page = 1;
+  if (!found.length) {
     const like = name ? await suggestNames(name) : [];
     if (run !== searchRun) return;
     const withNum = n => plain(n) === plain(name) ? n : n + (num ? ` ${num}${total ? "/" + total : ""}` : "");   // el nombre está bien: lo que falla es el número
-    $("#searchResults").innerHTML = `<div class="hint no-res">${like.length ? `<p>${t("didYouMean")} ${like.map(n => `<button type="button" class="btn sm" data-like="${esc(withNum(n))}">${esc(withNum(n))}</button>`).join(" ")}</p>` : ""}<p>${esc(t("notFound", { q }))}</p></div>`;
-    return;
+    return hint(`${like.length ? `<p>${t("didYouMean")} ${like.map(n => `<button type="button" class="btn sm" data-like="${esc(withNum(n))}">${esc(withNum(n))}</button>`).join(" ")}</p>` : ""}<p>${esc(t("notFound", { q }))}</p>`);
   }
-  $("#searchResults").innerHTML = "";
-  showMore();
+  if (!search.list.length) return hint(`<p>${esc(q ? t("filteredOut", { q, n: found.length }) : t("noneFilter"))}</p><p><button type="button" class="btn sm" data-clear>${t("clearFilters")}</button></p>`);
+  showPage(1);
 }
 
-function showMore() {
-  const next = search.list.slice(search.shown, search.shown + 24);
-  search.shown += next.length;
+// Precio de cada resultado, solo cuando se alcanza a ver
+const resPrices = new IntersectionObserver(es => es.filter(e => e.isIntersecting).forEach(async ({ target }) => {
+  resPrices.unobserve(target);
+  try { const p = unitPrice({ price: priceFromDetail(await cardDetail(target.dataset.price)) }); target.textContent = p == null ? t("noPrice") : fmt(p); } catch { target.textContent = ""; }
+}));
+
+function showPage(page) {
+  const n = search.list.length, pages = Math.ceil(n / PAGE);
+  search.page = page = clamp(page, 1, pages);
+  const num = x => x.toLocaleString(locale());
+  $("#searchCount").textContent = pages > 1 ? t("rangeOf", { a: num((page - 1) * PAGE + 1), b: num(Math.min(page * PAGE, n)), t: num(n) }) : t("cardsN", { n });
   const box = $("#searchResults");
-  box.insertAdjacentHTML("beforeend", next.map(c => {
+  resPrices.disconnect();
+  box.innerHTML = search.list.slice((page - 1) * PAGE, page * PAGE).map(c => {
     const si = setInfo(c.id);
     const nl = si.total && /^\d+$/.test(c.localId) ? `${c.localId}/${String(si.total).padStart(3, "0")}` : c.localId;
     return `<button class="res" data-id="${esc(c.id)}">
@@ -807,17 +891,13 @@ function showMore() {
       <b>${esc(cardLabel(c.name))}</b><small>${esc(nl)} · ${esc(si.name || setIdOf(c.id))}</small>
       <span class="p" data-price="${esc(c.id)}">…</span>
     </button>`;
-  }).join(""));
-  $("#searchMore").hidden = search.shown >= search.list.length;
+  }).join("");
+  $("#searchPager").innerHTML = pages < 2 ? "" : `<button type="button" class="btn sm" data-page="${page - 1}" ${page === 1 ? "disabled" : ""}>${t("prev")}</button>
+    <label><span>${t("page")} </span><input type="number" aria-label="${esc(t("page"))}" inputmode="numeric" min="1" max="${pages}" value="${page}"> ${t("ofPages", { n: num(pages) })}</label>
+    <button type="button" class="btn sm" data-page="${page + 1}" ${page === pages ? "disabled" : ""}>${t("next")}</button>`;
+  $("#searchBody").scrollTop = 0;
   markInDeck();
-  pool(next, 6, async c => {
-    const el = box.querySelector(`[data-price="${CSS.escape(c.id)}"]`);
-    try {
-      const d = await cardDetail(c.id);
-      const p = unitPrice({ price: priceFromDetail(d) });
-      if (el) el.textContent = p == null ? t("noPrice") : fmt(p);
-    } catch { if (el) el.textContent = ""; }
-  });
+  box.querySelectorAll("[data-price]").forEach(el => resPrices.observe(el));
 }
 
 // Marca en los resultados las cartas que ya están en el mazo
@@ -833,10 +913,17 @@ function markInDeck() {
 $("#searchGo").onclick = () => runSearch();
 $("#searchInput").addEventListener("focus", e => e.target.select());   // listo para escribir la siguiente
 $("#searchInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runSearch(); } });
-$("#searchMore").onclick = showMore;
+$("#searchPager").addEventListener("click", e => { const b = e.target.closest("[data-page]"); if (b) showPage(+b.dataset.page); });
+$("#searchPager").addEventListener("change", e => showPage(parseInt(e.target.value, 10) || search.page));
+$("#kindChips").addEventListener("click", e => { const b = e.target.closest("[data-kind]"); if (b) setFilter({ kind: b.dataset.kind }); });
+$("#typeChips").addEventListener("click", e => { const b = e.target.closest("[data-type]"); if (b) setFilter({ type: b.dataset.type }); });
+$("#setFilter").addEventListener("change", e => setFilter({ set: e.target.value }));
+$("#clearFilters").onclick = () => setFilter({ ...NO_FILTERS });
+$("#searchInput").addEventListener("input", e => { if (!e.target.value && search.list.length !== catalog?.list.length) runSearch(); });   // al borrar lo escrito vuelven todas
 $("#searchResults").addEventListener("click", async e => {
   const like = e.target.closest("[data-like]");
   if (like) { $("#searchInput").value = like.dataset.like; return runSearch(); }
+  if (e.target.closest("[data-clear]")) return setFilter({ ...NO_FILTERS });
   const b = e.target.closest(".res"); if (!b) return;
   const d = deck();
   b.disabled = true;
@@ -863,9 +950,6 @@ $("#btnManual").onclick = () => {
   const c = { uid: uid(), id: null, name, set: "", number: "", setTotal: null, category: /energ/i.test(name) ? "energy" : "pokemon", basicEnergy: false, qty: 1, have: 0, image: null, note: "" };
   $("#dlgSearch").close(); openCard(c, true);
 };
-
-const showEnergies = () => { $("#energyChips").innerHTML = `<span>${t("energyChips")}</span>` + Object.keys(ENERGIES).filter(k => k !== "Fairy").map(k => `<button type="button" class="btn sm" data-energy="${k} Energy">${t("en." + k)}</button>`).join(""); };
-$("#energyChips").addEventListener("click", e => { const b = e.target.closest("[data-energy]"); if (b) { $("#searchInput").value = b.dataset.energy; runSearch(); } });
 
 /* ---------- editar carta ---------- */
 let editing = null, editingNew = false, baseQty = 1, newVersion = null;

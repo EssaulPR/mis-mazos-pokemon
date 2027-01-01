@@ -324,8 +324,22 @@ h1{font-size:1.2rem}
 .results>.hint{grid-column:1/-1;margin:0}
 .no-res p{margin:0 0 10px;line-height:1.9}
 .dlg-foot{flex-wrap:wrap;flex-shrink:0}
-/* la lista ocupa lo que sobra, para que los botones de abajo siempre quepan */
-#dlgSearch[open]{display:flex;flex-direction:column}
+/* buscador: se recorre todo menos la barra de búsqueda y los botones de abajo */
+#dlgSearch[open]{display:flex;flex-direction:column;height:min(900px,92vh);height:min(900px,92dvh)}
 #dlgSearch>*{flex-shrink:0}
-#dlgSearch .results{flex:0 1 auto;min-height:0;max-height:none}
-@media (max-width:480px){#dlgSearch .dlg-foot{flex-wrap:nowrap}#dlgSearch .dlg-foot .btn{flex:1 1 auto;padding-inline:10px;font-size:.88rem}}
+#dlgSearch .search-body{flex:1 1 0;min-height:0;overflow:auto;padding-top:8px}
+#dlgSearch .results{max-height:none;overflow:visible}
+#dlgSearch .search-bar{padding-bottom:4px}
+#dlgSearch .dlg-foot{padding-block:10px}
+#searchHint{margin-top:0}
+#searchCount{margin:0 18px 4px}
+#searchCount:empty{display:none}
+.set-row{display:flex;gap:8px;align-items:center;padding:0 18px 10px}
+.set-row .btn{white-space:nowrap;flex:none}
+.set-row[hidden]{display:none}
+.set-row select{flex:0 1 320px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.pager{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:4px 18px 18px;font-size:.88rem}
+.pager:empty{display:none}
+.pager input{width:4.2em;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);text-align:center}
+.btn:disabled{opacity:.45;cursor:default}
+@media (max-width:480px){.pager{flex-wrap:nowrap;gap:8px;white-space:nowrap}.pager label span{display:none}}

@@ -80,7 +80,7 @@ Solo necesitas el nombre del mazo y, por carta, el nombre en inglés y cuántas 
 
 Ejemplos listos para importar:
 
-- `js/nombres.json`: los nombres de todas las cartas, para el “¿Quisiste decir?” del buscador. Se vuelve a crear con `python data/nombres.py` cuando sale una expansión nueva.
+- `js/cartas.json` y `js/nombres.json`: todas las cartas con su tipo (para los filtros) y sus nombres (para el “¿Quisiste decir?”). Se vuelven a crear con `python data/catalogo.py` cuando sale una expansión nueva; mientras tanto la página pide a TCGdex las que falten.
 - `data/ejemplo-importar.json`: el ejemplo sencillo de arriba.
 - `data/desfile-de-pikachu.json`: el mazo de ejemplo (“Ejemplo: Desfile de Pikachu”) completo, de 60 cartas.
 
