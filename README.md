@@ -35,6 +35,8 @@ Mi mazo
 - `2` es cuántas necesitas; `1/2` es “tengo 1 de 2”.
 - El número completo (`039/064`) casi siempre basta para saber qué carta es. La expansión es opcional, con su nombre o sus siglas (`SFA`; están en `js/siglas.js`).
 - También entiende las listas de Pokémon TCG Live (`4 Nest Ball SVI 181`). Las líneas como `Pokémon: 21` se ignoran.
+- La cantidad también puede ir al final o con letra (`Pikachu x2`, `dos pikachu`), y `tengo 3 eevee` las marca como tuyas.
+- Si un nombre trae un error de dedo (`charizrd`), se usa el más parecido y te avisa para que lo revises.
 - Si no pones cantidad, cuenta como 1. Si la primera línea puede ser el nombre del mazo o una carta, Importar te deja cambiarlo.
 - Si la lista no dice cuántas tienes, puedes marcar todas como “Ya las tengo” antes de importar.
 - Las Energías básicas sin número usan la versión más barata.
@@ -78,6 +80,7 @@ Solo necesitas el nombre del mazo y, por carta, el nombre en inglés y cuántas 
 
 Ejemplos listos para importar:
 
+- `js/nombres.json`: los nombres de todas las cartas, para el “¿Quisiste decir?” del buscador. Se vuelve a crear con `python data/nombres.py` cuando sale una expansión nueva.
 - `data/ejemplo-importar.json`: el ejemplo sencillo de arriba.
 - `data/desfile-de-pikachu.json`: el mazo de ejemplo (“Ejemplo: Desfile de Pikachu”) completo, de 60 cartas.
 
