@@ -34,20 +34,24 @@ function showFilters() {
   };
   row("#stageChips", "stage", "stageLabel", STAGES, "stage.");
   row("#specialChips", "special", "specialLabel", ["normal", ...Object.keys(SPECIALS).filter(k => k !== "rare")], "sp.");
-  $("#filterHelp").textContent = [f.stage && t("stageHelp." + f.stage), f.special && t("spHelp." + f.special), catalog.marks.includes(f.mark) && t("markHelp", { m: f.mark })].filter(Boolean).join(" ");
-  const opt = (v, label) => `<option value="${esc(v)}" ${v === f.set ? "selected" : ""}>${esc(label)}</option>`;
+  $("#filterHelp").textContent = [f.stage && t("stageHelp." + f.stage), f.special && t("spHelp." + f.special)].filter(Boolean).join(" ");
+  const opt = (v, label, now = f.set) => `<option value="${esc(v)}" ${v === now ? "selected" : ""}>${esc(label)}</option>`;
   const ids = setsWithMark(f.mark), years = [...new Set(ids.map(yearOf))];   // con una letra, solo los años y expansiones donde sale
   $("#setFilter").innerHTML = opt("", ids === catalog.ids ? t("allSets") : t("allSetsMark", { m: f.mark })) + years.map(y => `<optgroup label="${esc(y || t("noYear"))}">${y ? opt("y:" + y, t("allYear", { y })) : ""}${
     ids.filter(id => yearOf(id) === y).map(id => opt(id, [setLabel(sets?.map[id]) || id, setCode(id)].filter(Boolean).join(" · "))).join("")}</optgroup>`).join("");
-  if ($("#markFilter").value !== f.mark) $("#markFilter").value = f.mark;
+  $("#markFilter").innerHTML = opt("", t("allMarks"), f.mark) + catalog.marks.map(m => opt(m, m, f.mark)).join("");
   $("#clearFilters").hidden = !Object.values(f).some(Boolean);
 }
 function setFilter(change) {
   Object.assign(search.f, change);
   if ("kind" in change) search.f.type = search.f.stage = search.f.special = "";
-  const { set, mark } = search.f;   // si la expansión o el año elegido no tiene esa letra, se vuelve a "todas"
-  if (catalog && set && mark && !setsWithMark(mark).some(id => set === id || set === "y:" + yearOf(id))) search.f.set = "";
+  if (change.mark) search.f.set = "";   // al elegir una letra se ven todas las expansiones donde sale
   showFilters(); runSearch();
+}
+
+function showMarkHelp(on) {
+  $("#markHelp").hidden = !on;
+  $("#markInfo").setAttribute("aria-expanded", on);
 }
 
 function openSearch(swapCard = null, draft = null) {
@@ -55,6 +59,7 @@ function openSearch(swapCard = null, draft = null) {
   search.swap = swapCard; search.draft = draft;
   $("#searchTitle").textContent = swapCard ? t("searchSwap", { name: swapCard.name }) : t("searchAdd", { deck: deck().name });
   search.f = { ...NO_FILTERS }; search.list = [];
+  showMarkHelp(false);
   $("#btnManual").hidden = !!swapCard;
   showFilters();
   $("#searchInput").value = swapCard ? swapCard.name : "";
@@ -88,7 +93,6 @@ async function runSearch() {
     if (run !== searchRun) return;
     return hint(`${likeButtons(like)}<p>${esc(t("notFound", { q }))}</p>`);
   }
-  if (search.f.mark && !catalog?.marks.includes(search.f.mark)) return hint(`<p>${esc(t("noMark", { m: search.f.mark, list: catalog?.marks.join(", ") || "—" }))}</p>`);
   if (!search.list.length) return hint(`<p>${esc(q ? t("filteredOut", { q, n: found.length }) : t("noneFilter"))}</p><p><button type="button" class="btn sm" data-clear>${t("clearFilters")}</button></p>`);
   showPage(1);
 }
@@ -149,11 +153,15 @@ $("#typeChips").addEventListener("click", e => { const b = e.target.closest("[da
 $("#stageChips").addEventListener("click", e => { const b = e.target.closest("[data-stage]"); if (b) setFilter({ stage: b.dataset.stage }); });
 $("#specialChips").addEventListener("click", e => { const b = e.target.closest("[data-special]"); if (b) setFilter({ special: b.dataset.special }); });
 $("#setFilter").addEventListener("change", e => setFilter({ set: e.target.value }));
-$("#markFilter").addEventListener("focus", e => e.target.select());
-$("#markFilter").addEventListener("input", e => {   // una sola letra, sin números ni signos; si se escribe otra, cambia
-  const typed = e.target.value.replace(/[^a-z]/gi, "").toUpperCase(), m = (typed.replace(search.f.mark, "") || typed).slice(-1);   // la nueva, aunque se escriba antes de la que había
-  e.target.value = m;
-  if (m !== search.f.mark) setFilter({ mark: m });
+$("#markFilter").addEventListener("change", e => setFilter({ mark: e.target.value }));
+$("#markInfo").onclick = () => showMarkHelp($("#markHelp").hidden);
+$("#dlgSearch").addEventListener("click", e => {   // tocar fuera cierra el globo; si fue sobre una carta, no la agrega
+  if ($("#markHelp").hidden || e.target.closest("#markInfo, #markHelp")) return;
+  showMarkHelp(false);
+  if (e.target.closest("#searchResults")) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+$("#dlgSearch").addEventListener("keydown", e => {   // Esc cierra primero el globo y no la ventana
+  if (e.key === "Escape" && !$("#markHelp").hidden) { e.preventDefault(); showMarkHelp(false); }
 });
 $("#clearFilters").onclick = () => setFilter({ ...NO_FILTERS });
 $("#searchInput").addEventListener("input", e => { if (!e.target.value && search.list.length !== catalog?.list.length) runSearch(); });   // al borrar lo escrito vuelven todas

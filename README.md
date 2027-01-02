@@ -7,7 +7,7 @@ Página para armar mazos de Pokémon TCG, marcar las cartas que ya tienes y ver 
 ## Qué hace
 
 - **Varios mazos**: crea, duplica, renombra y borra mazos. Cada uno muestra cuántas cartas tienes, cuántas faltan, cuánto cuesta lo que falta y cuánto vale el mazo completo. Junto a su nombre sale la foto de una carta para reconocerlo rápido; cámbiala con “Cambiar imagen”, por una del mazo o buscando cualquier otra (no se agrega al mazo).
-- **Buscador con fotos**: escribe el nombre (en inglés o español) y, mejor, el número completo: `Pikachu 029/128`. También funciona con solo el número completo, y hay botones para las Energías básicas. También puedes filtrar, por ejemplo, por expansión o por la letra de regulación (H, I, J…).
+- **Buscador con fotos**: escribe el nombre (en inglés o español) y, mejor, el número completo: `Pikachu 029/128`. También funciona con solo el número completo, y hay botones para las Energías básicas. También puedes filtrar, por ejemplo, por expansión o por la letra de regulación (H, I, J…), que se elige de una lista; el botón “i” explica qué es.
 - **Contador por carta**: con los botones − y + marcas cuántas ya tienes. Toca la foto para verla en grande.
 - **Precios que se actualizan solos**: se revisan cada 24 horas, o cuando presionas “↻ Actualizar precios”. Se usa el precio de mercado de TCGplayer (en dólares) convertido a pesos con el tipo de cambio del día. Si una carta no tiene precio, puedes ponerlo a mano.
 - **Avisos de reglas**: te avisa si el mazo no tiene 60 cartas o si pasas de 4 copias con el mismo nombre (las Energías básicas no cuentan).
