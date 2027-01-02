@@ -68,6 +68,34 @@ function renderWelcome() {
   </section>`;
 }
 
+// Deja "el" igual que "next" cambiando solo lo distinto. Si se volviera a crear todo, la página perdería el lugar y el botón tocado
+function patch(el, next) {
+  if (el.nodeType !== 1) { if (el.nodeValue !== next.nodeValue) el.nodeValue = next.nodeValue; return; }
+  for (const { name } of [...el.attributes]) if (!next.hasAttribute(name)) el.removeAttribute(name);
+  for (const { name, value } of [...next.attributes]) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+  const value = next.value;   // antes de mudar lo de adentro: un textarea lo perdería
+  patchChildren(el, next);
+  if (el.matches("input, textarea") && el !== document.activeElement && el.value !== value) el.value = value;
+}
+function patchChildren(el, next) {
+  const key = n => n.dataset?.uid, old = new Map([...el.childNodes].filter(key).map(n => [key(n), n])), want = [...next.childNodes];
+  want.forEach((n, i) => {
+    const at = el.childNodes[i] || null;
+    const same = key(n) ? old.get(key(n)) : at && !key(at) && at.nodeName === n.nodeName ? at : null;
+    if (same !== at || !at) el.insertBefore(same || n, at);
+    if (same) patch(same, n);
+  });
+  while (el.childNodes.length > want.length) el.lastChild.remove();
+}
+// Repinta sin que se mueva de lugar la carta que se tocó
+function renderAt(uid) {
+  const top = () => document.querySelector(`#main [data-uid="${CSS.escape(uid)}"]`)?.getBoundingClientRect().top;
+  const before = top();
+  render();
+  const after = top();
+  if (before != null && after != null && Math.abs(after - before) > 1) scrollBy(0, after - before);
+}
+
 function renderDeck() {
   const d = deck(), main = $("#main");
   if (!d) { main.innerHTML = renderWelcome(); return; }
@@ -83,7 +111,7 @@ function renderDeck() {
 
   const emptyDeck = `<div class="empty-deck"><span class="w-ico big">🃏</span><h3>${t("deckEmptyTitle")}</h3><p>${t("deckEmptyText")}</p><button class="btn primary" data-add>${t("addCard")}</button></div>`;
 
-  main.innerHTML = `
+  const html = `
   ${isExample(d) ? `<p class="example-note"><span>${t("exampleNote")}</span><button class="btn sm" data-deck-act="del">${t("exampleDel")}</button></p>` : ""}
   <section class="deck-head">
     <div class="title-row">
@@ -112,6 +140,10 @@ function renderDeck() {
     <button class="btn sm ${f === "have" ? "on" : ""}" data-filter="have">${t("fOwned")}</button>
   </div>
   ${groups || (d.cards.length ? `<div class="empty">${t("noFilter")}</div>` : emptyDeck)}`;
+  if (main.dataset.deck === d.id && $("#deckName")) {   // es el mismo mazo que ya se ve
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html; patchChildren(main, tpl.content);
+  } else { main.innerHTML = html; main.dataset.deck = d.id; }
 }
 
 function render() {
@@ -176,11 +208,11 @@ $("#main").addEventListener("click", e => {
     if (c.qty >= 60) return;
     askConfirm(t("moreQ", { n: c.qty + 1, name: c.name }), t("moreText", { n: c.qty }), t("moreBtn", { n: c.qty + 1 })).then(ok => {
       if (!ok) return;
-      c.qty++; c.have = c.qty; touch(d); save(); render();
+      c.qty++; c.have = c.qty; touch(d); save(); renderAt(c.uid);
     });
   } else if (act === "plus" || act === "minus") {
     c.have = clamp(Math.min(c.have, c.qty) + (act === "plus" ? 1 : -1), 0, c.qty);
-    touch(d); save(); render();
+    touch(d); save(); renderAt(c.uid);
   } else if (act === "zoom") {
     if (!c.image) return openCard(c);
     $("#zoomImg").src = c.image + "/high.webp"; $("#zoomImg").alt = c.name;

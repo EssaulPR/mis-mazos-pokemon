@@ -9,7 +9,7 @@ export const KEY = "mis-mazos-v1";
 
 // Un elemento que acepta todo lo que la página le pide y no hace nada
 function elemento() {
-  const props = { hidden: false, value: "", textContent: "", innerHTML: "", dataset: {}, style: {}, scrollLeft: 0, files: [], content: "",
+  const props = { hidden: false, value: "", textContent: "", innerHTML: "", dataset: {}, style: {}, scrollLeft: 0, files: [], childNodes: [], attributes: [], content: { childNodes: [] },
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, querySelectorAll: () => [], contains: () => false, matches: () => false, closest: () => null };
   return new Proxy(props, {
     get(o, k) {
