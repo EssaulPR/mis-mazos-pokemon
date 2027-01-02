@@ -92,7 +92,7 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 
 ## En qué quedó (1 de enero de 2027)
 
-Todo lo anterior está en la rama de trabajo, con `?v=20270115`. En `main` está `?v=20270114`: falta publicar el formato de Pokémon TCG Live y marcar cuáles se tienen al importar. Lo siguiente, si se pide:
+Todo lo anterior está publicado en `main`, con `?v=20270115`. No hay trabajo a medias. Lo siguiente, si se pide:
 
 1. Confirmar con quien lleva el proyecto que ya no salta al tocar + o −. Ya probó la página y le gustó, pero no mencionó el salto en particular; no se pudo reproducir en Chrome de computadora y se corrigió la causa probable.
 2. La etapa 4 de PLAN.md (mejoras que no urgen) y el `?v=` automático de la etapa 3.
