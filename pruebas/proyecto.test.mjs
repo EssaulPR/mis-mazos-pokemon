@@ -24,3 +24,14 @@ test("todo texto que usa el código existe", () => {
   assert.ok(usados.length > 200);
   assert.deepEqual(usados.filter(k => !(k in es)), []);
 });
+
+test("js/datos no usa nada de js/pantalla", () => {
+  const de = carpeta => scripts().map(s => s.file).filter(f => f.startsWith(carpeta)), limpio = f => leer(f).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, "");
+  const nombres = de("js/pantalla/").flatMap(f => [...leer(f).matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)].map(m => m[1]));
+  assert.ok(nombres.includes("render") && nombres.includes("search"));
+  for (const f of de("js/datos/")) {
+    const codigo = limpio(f).replace(/^const \$ = .*$/m, "");
+    assert.deepEqual(nombres.filter(n => new RegExp(`(?<![\\w.$])${n}[(.]`).test(codigo)), [], f);
+    assert.doesNotMatch(codigo, /\$\("|document\.(?!currentScript)/, f);
+  }
+});

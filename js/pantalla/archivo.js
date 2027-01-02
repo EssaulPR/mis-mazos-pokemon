@@ -4,7 +4,8 @@
 /* ---------- guardado automático en un archivo (Chrome / Edge de computadora) ---------- */
 const FS_OK = "showSaveFilePicker" in window;
 $("#btnFile").hidden = !FS_OK;
-let fileHandle = null, fileOk = false;
+let fileHandle = null, fileOk = false, fileTimer;
+function saveFileSoon() { clearTimeout(fileTimer); fileTimer = setTimeout(writeLinkedFile, 700); }
 
 function idb(mode, fn) {
   return new Promise((res, rej) => {

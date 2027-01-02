@@ -31,6 +31,6 @@ $("#btnExport").onclick = () => download(`mis-mazos-${today()}.json`, exportData
 $("#btnPrices").onclick = async () => {
   $("#btnPrices").disabled = true;
   Captura.start(true, t("rateLoading"), t("catchHide"));
-  await loadRates(true);
+  await loadRates(true); showRate();
   refreshPrices(true);
 };

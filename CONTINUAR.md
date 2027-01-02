@@ -1,0 +1,94 @@
+# Continuar el proyecto en otro chat
+
+Lee este archivo primero. Resume qué es la página, cómo está hecho el código, qué ya se hizo y cómo trabajar.
+
+**Después lee, en este orden:**
+
+1. [PLAN.md](PLAN.md): situación del proyecto y etapas del código. Siempre, antes de proponer cambios.
+2. [PENDIENTES.md](PENDIENTES.md): pruebas que faltan. Cuando toque probar.
+3. [README.md](README.md): qué hace la página y qué formatos acepta Importar. Si vas a tocar Importar o a explicar la página.
+
+## Qué es
+
+**Mis Mazos Pokémon**: armar mazos de Pokémon TCG, marcar las cartas que ya se tienen y ver cuánto cuestan las que faltan, en pesos mexicanos.
+
+- Página: https://essaulpr.github.io/mis-mazos-pokemon/ (GitHub Pages publica la rama `main`).
+- HTML, CSS y JavaScript sin instalación ni compilación. Español por defecto, y también inglés.
+- Sin cuentas, servidor propio ni base de datos: los mazos viven en el navegador de cada persona.
+
+## Reglas para trabajar
+
+- Hablar en español sencillo: quien lleva el proyecto no es programador.
+- **No cambiar la clave `mis-mazos-v1` ni su formato sin migración: se perderían los mazos de quienes ya usan la página.** Tampoco editar `pruebas/guardado-v1.json`: es el ejemplo de cómo se guarda hoy.
+- Subir primero a la rama de trabajo `claude/clever-fermi-mrbhms` y **preguntar antes de publicar en `main`**.
+- Probar cada cambio en tamaño de celular y de computadora, en los dos idiomas.
+- No probar en la página publicada: ese navegador tiene mazos reales. Usar `python -m http.server` y otro puerto.
+- Todo texto nuevo va en `es` y `en`, en `js/i18n.js`.
+- Todo dato que venga de una lista, un archivo o internet pasa por `esc()` antes de ponerse en la página.
+- En textos para otras personas se dice "lista", no "JSON".
+- El logo y la cápsula de la animación son dibujos originales: no cambiarlos sin que lo pidan.
+
+## Cómo está ordenado el código
+
+`index.html` carga los archivos en orden; todos comparten sus funciones, sin `import`. Si creas un archivo, agrégalo ahí.
+**`datos/` nunca usa nada de `pantalla/`** (una prueba lo revisa).
+
+| Archivo | Qué hace |
+|---|---|
+| `js/i18n.js` | Todos los textos, en español e inglés |
+| `js/ejemplo.js`, `js/siglas.js`, `js/captura.js` | Mazo de ejemplo, siglas de expansiones, animación de carga |
+| `js/datos/base.js` | Constantes, guardado seguro (`store`) y utilidades |
+| `js/datos/idioma.js` | `t("clave")`: el texto en el idioma elegido |
+| `js/datos/estado.js` | Los mazos (`db`) y lo que se ve (`ui`): abrir, guardar, limpiar datos raros, juntar dos pestañas |
+| `js/datos/tcgdex.js` | Lo que se pide a internet: tipo de cambio, precios, expansiones, búsqueda |
+| `js/datos/catalogo.js` | Todas las cartas, tipos, etapas y clases para filtrar |
+| `js/datos/cuentas.js` | Totales, avisos de las reglas, lista de compras y textos para copiar |
+| `js/datos/importar-datos.js` | Revisa una copia o un JSON |
+| `js/datos/listas.js` | Lee una lista escrita por una persona |
+| `js/datos/buscar-cartas.js` | Encuentra cada carta de una lista importada |
+| `js/pantalla/mazo.js`, `compras.js` | El mazo abierto y la lista de compras |
+| `js/pantalla/buscador.js`, `carta.js` | Buscar carta, y editarla o cambiar su versión |
+| `js/pantalla/importar.js`, `exportar.js`, `archivo.js` | Importar, exportar y Guardado automático |
+| `js/pantalla/cabecera.js`, `avisos.js`, `ventanas.js`, `precios.js` | Textos fijos e idioma, avisos fijos, mensajes y preguntas, actualizar precios |
+| `js/arranque.js` | Lo que pasa al abrir la página |
+| `js/cartas.json`, `js/nombres.json` | Catálogo; se regenera con `python data/catalogo.py` |
+| `css/styles.css` | Estilos |
+| `pruebas/` | Pruebas automáticas |
+
+### Qué se guarda en el navegador
+
+| Clave | Qué es |
+|---|---|
+| `mis-mazos-v1` | Los mazos. La única que no se puede perder |
+| `mis-mazos-v1-danado` | Copia de lo guardado cuando no se pudo leer |
+| `mis-mazos-rates`, `mis-mazos-sets-2`, `mis-mazos-lang` | Tipo de cambio, expansiones e idioma |
+| IndexedDB `mis-mazos` | El archivo ligado en Guardado automático |
+
+## Cómo probar y publicar
+
+1. `node --test "pruebas/*.test.mjs"` (necesita Node; no instala nada).
+2. Si cambió un `.js`, `.css` o `.json`: subir el número de **todos** los `?v=` de `index.html`. Una prueba revisa que coincidan.
+3. Probar en el navegador.
+4. Subir a la rama de trabajo, preguntar, y publicar en `main`.
+5. La página tarda alrededor de un minuto en actualizarse; comprobar que ya trae el `?v=` nuevo.
+
+Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas nuevas, agregarlas en `js/siglas.js`.
+
+## Qué se ha hecho
+
+- Importar y exportar con **listas de texto**; el JSON sigue funcionando por dentro.
+- Mejoras y correcciones de dos pruebas de usuario nuevo.
+- **Buscador**: todas las cartas en páginas de 50, búsqueda por nombre o número, filtros por clase de carta, tipo, etapa (Básico, Fase 1, Fase 2), clase (ex, Mega, V, VMAX, VSTAR, GX…) y expansión; resultados y expansiones separados por año.
+- La **expansión** se ve en cada carta.
+- **Revisión del código** por un agente experto; de ahí salió PLAN.md.
+- **Etapa 1, proteger los mazos**: dos pestañas abiertas, datos dañados, navegador lleno o bloqueado, notas a medio escribir y archivos raros.
+- **Etapa 2, dividir el código**: `js/app.js` ya no existe; ahora son los archivos de la tabla.
+
+## Cosas que conviene saber
+
+- TCGdex no da la etapa de unas 900 cartas (casi todas GX); `catalogo.py` la deduce de la misma especie. Acierta cerca del 98 %.
+- Pokémon TCG Pocket se excluye: no son cartas de papel.
+- Si dos pestañas cambian **el mismo dato** de la misma carta, gana la última que guarda. Lo demás se junta.
+- Quien tenga abierta una pestaña con una versión anterior a la etapa 1 no tiene esa protección hasta recargar.
+
+**Al terminar un trabajo**, actualizar este archivo, PLAN.md y PENDIENTES.md.

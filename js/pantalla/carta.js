@@ -76,6 +76,6 @@ $("#cardSwap").onclick = () => {
   $("#dlgCard").close(); openSearch(editing, draft);
 };
 $("#dlgSearch").addEventListener("close", () => {   // se cerró sin elegir versión: vuelve a la carta con lo que estaba escrito
-  const c = search.swap; if (!c) return;
+  const c = search.swap; if (!c || $("#dlgSearch").open) return;
   search.swap = null; openCard(c, false, search.back);
 });

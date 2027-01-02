@@ -6,7 +6,7 @@ let rates = null;
 try { rates = JSON.parse(store.get(RATE_KEY) || "null"); } catch {}
 
 async function loadRates(force) {
-  if (!force && rates && Date.now() - rates.fetched < RATE_MAX_AGE) return showRate();
+  if (!force && rates && Date.now() - rates.fetched < RATE_MAX_AGE) return;
   try {
     const d = await getJSON(RATE_URL);
     if (d.result === "success" && d.rates?.MXN) {
@@ -14,12 +14,7 @@ async function loadRates(force) {
       store.set(RATE_KEY, JSON.stringify(rates));
     }
   } catch (e) { console.warn("rates", e); }
-  showRate();
 }
-function showRate() {
-  $("#rateInfo").textContent = rates ? t("rate", { r: fmt(rates.MXN) }) : t("rateNone");
-}
-
 /* ---------- precios ---------- */
 const VARIANT_ORDER = ["holofoil", "normal", "reverse-holofoil", "1st-edition-holofoil", "1st-edition-normal"];
 
@@ -74,6 +69,7 @@ async function loadSets() {
     store.set(SETS_KEY, JSON.stringify(sets));
   } catch (e) { console.warn("sets", e); sets = { fetched: 0, map: {} }; }
 }
+const setsReady = loadSets();
 const setIdOf = id => id.slice(0, id.lastIndexOf("-"));
 const setInfo = id => sets?.map[setIdOf(id)] || {};
 // En español se agrega el nombre con el que se vende: "Delta Reign (Dominio Delta)"

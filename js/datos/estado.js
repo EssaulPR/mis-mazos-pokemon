@@ -56,6 +56,9 @@ function parseDb(raw) {
   } catch (e) { console.warn(e); return null; }
 }
 
+// Avisos para la pantalla; los llena js/arranque.js. Así este archivo no depende de ella
+const onState = { saved() {}, pulled() {}, deckGone() {} };
+
 // Lo último que esta pestaña leyó o guardó: raw = el texto tal cual; base = los mazos en ese momento. Sirve para notar los cambios de otra pestaña
 let synced = { raw: null, base: null };
 function load() {
@@ -98,14 +101,13 @@ function pull() {
   mergeChanges(JSON.parse(synced.base || "null"), db, theirs);
   synced = { raw, base };
   if (ui.current && !db.decks.some(d => d.id === ui.current)) {   // borraron el mazo que se estaba viendo
-    search.swap = null;
-    document.querySelectorAll("dialog[open]").forEach(x => x.close());
     ui.current = null;
+    onState.deckGone();
   }
   ui.current ||= db.decks[0]?.id || null;
   return true;
 }
-function syncTabs() { if (pull()) { renderAuto(); showSaveState(); } }
+function syncTabs() { if (pull()) onState.pulled(); }
 
 // El mazo de ejemplo no cuenta como propio, mientras conserve su nombre
 const isExample = d => /^desfile-de-pikachu(-|$)/.test(d.id) && Object.values(LANGS).some(l => l.exName === d.name);
@@ -128,16 +130,13 @@ function loadExample() {
   save();
 }
 
-let fileTimer, unsaved = null;   // unsaved: lo que no se pudo guardar; mientras tanto se muestra un aviso
+let unsaved = null;   // unsaved: lo que no se pudo guardar; mientras tanto se muestra un aviso
 function save() {
-  if (pull()) renderAuto();
+  if (pull()) onState.pulled();
   db.current = ui.current;
   const raw = JSON.stringify(db);
   if (store.set(KEY, raw)) { synced = { raw, base: raw }; unsaved = null; } else unsaved = raw;
-  showAlerts();
-  clearTimeout(fileTimer);
-  fileTimer = setTimeout(writeLinkedFile, 700);
-  showSaveState();
+  onState.saved();
 }
 
 const deck = () => db.decks.find(d => d.id === ui.current) || null;

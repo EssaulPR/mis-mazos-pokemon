@@ -80,7 +80,6 @@ Solo necesitas el nombre del mazo y, por carta, el nombre en inglés y cuántas 
 
 Ejemplos listos para importar:
 
-- `js/cartas.json` y `js/nombres.json`: todas las cartas con su tipo (para los filtros) y sus nombres (para el “¿Quisiste decir?”). Se vuelven a crear con `python data/catalogo.py` cuando sale una expansión nueva; mientras tanto la página pide a TCGdex las que falten.
 - `data/ejemplo-importar.json`: el ejemplo sencillo de arriba.
 - `data/desfile-de-pikachu.json`: el mazo de ejemplo (“Ejemplo: Desfile de Pikachu”) completo, de 60 cartas.
 
@@ -103,6 +102,13 @@ No necesita instalar nada: son archivos estáticos.
   - Avisa por carta: campos que no reconoce (con sugerencia, por ejemplo “¿quisiste decir *cantidad*?”), cartas sin nombre, números mal escritos, “tengo” mayor que “necesito”, cartas que no encontró, repetidas, más de 4 copias o un mazo de más de 60.
   - Acepta números escritos con letra (“dos”, “four”).
   - En “Agregar a un mazo que ya tengo”, los mazos donde no caben las cartas salen apagados, con la cuenta de por qué (por ejemplo, 60 + 13 = 73).
+
+## Para seguir trabajando en el proyecto
+
+- [CONTINUAR.md](CONTINUAR.md): por dónde empezar, cómo está ordenado el código y cómo publicar.
+- [PLAN.md](PLAN.md): etapas del código. [PENDIENTES.md](PENDIENTES.md): pruebas que faltan.
+- Pruebas automáticas: `node --test "pruebas/*.test.mjs"`.
+- `js/cartas.json` y `js/nombres.json`: todas las cartas con su tipo (para los filtros) y sus nombres (para el “¿Quisiste decir?”). Se vuelven a crear con `python data/catalogo.py` cuando sale una expansión nueva; mientras tanto la página pide a TCGdex las que falten.
 
 ## De dónde salen los datos
 

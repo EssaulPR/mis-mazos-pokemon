@@ -1,6 +1,6 @@
 # Plan del código
 
-Leer antes de cada revisión. Las pruebas pendientes están en [PENDIENTES.md](PENDIENTES.md).
+Leer antes de cada revisión. Resumen general del proyecto: [CONTINUAR.md](CONTINUAR.md). Pruebas pendientes: [PENDIENTES.md](PENDIENTES.md).
 
 ## Situación actual (1 de enero de 2027)
 
@@ -19,24 +19,37 @@ Leer antes de cada revisión. Las pruebas pendientes están en [PENDIENTES.md](P
 
 | # | Etapa | Por qué ahora | Estado |
 |---|---|---|---|
-| 1 | Proteger los mazos, con pruebas automáticas pequeñas | Le puede pasar al propio dueño | Pendiente |
-| 2 | Dividir `js/app.js` en archivos por tema | Sin usuarios es cuando menos riesgo tiene | Pendiente |
-| 3 | Guía del proyecto y cambio de versión automático al publicar | Evita olvidos | Pendiente |
+| 1 | Proteger los mazos, con pruebas automáticas pequeñas | Le puede pasar al propio dueño | **Hecha** |
+| 2 | Dividir `js/app.js` en archivos por tema | Sin usuarios es cuando menos riesgo tiene | **Hecha** |
+| 3 | Cambio de `?v=` automático al publicar | Evita olvidos | A medias: la guía ya está en CONTINUAR.md y una prueba revisa que todos los `?v=` coincidan |
 | 4 | Ordenar estilos, quitar código repetido, no volver a pedir la búsqueda al filtrar, cambiar de mazo con teclado | Mejora, no urge | Pendiente |
 
-### Etapa 1, en detalle
+### Etapa 1, qué quedó
 
-- [ ] Dos pestañas abiertas: la última que guarda borra lo de la otra.
-- [ ] Guardado automático: si el archivo que se abre trae un mazo vacío, falla, pero queda ligado y luego se sobrescribe.
-- [ ] Una carta importada con `id` numérico puede trabar la página en cada apertura.
-- [ ] Si los datos guardados no se pueden leer, el ejemplo los reemplaza sin dejar copia.
-- [ ] Si no se puede guardar, no se avisa.
-- [ ] Una nota se puede perder si la página se actualiza mientras se escribe.
-- [ ] Escapar el acabado (`price.variants`) en "Editar carta": es el único dato importado que entra sin limpiar.
+- [x] Dos pestañas abiertas: los cambios de las dos se juntan.
+- [x] Guardado automático: el archivo se liga solo después de leerlo bien.
+- [x] Una carta o un precio con datos raros ya no traba la página, ni al importar ni al abrir.
+- [x] Si lo guardado no se puede leer, se aparta una copia y se puede descargar.
+- [x] Si no se puede guardar, sale un aviso fijo con “Guardar copia” e “Intentar otra vez”.
+- [x] Las notas se guardan mientras se escriben.
+- [x] El acabado de la carta se limpia antes de mostrarse.
 
-### Etapa 2, regla
+### Etapa 2, qué quedó
 
-Mover código sin cambiar lo que hace, un tema por commit: utilidades y textos, cuentas, listas, TCGdex y guardado, y al final pantallas. Lo que calcula no debe depender de lo que dibuja.
+`js/app.js` se dividió en `js/datos/` (calcula y guarda), `js/pantalla/` (dibuja) y `js/arranque.js`. Primero se movió el código sin cambiar ninguna línea y después se separaron los pocos cruces entre datos y pantalla.
+
+Se usaron archivos normales y no módulos (`import`): así basta un `?v=` por archivo, sin riesgo de cargar dos veces el mismo. Se puede cambiar después si hace falta.
+
+### Etapa 4, en detalle
+
+- [ ] No volver a pedir la búsqueda a TCGdex cada vez que se cambia un filtro.
+- [ ] Si al abrir falla una parte de las expansiones, no guardar el resultado incompleto 7 días.
+- [ ] Con internet lento, tocar dos cartas seguidas puede abrir la equivocada.
+- [ ] Cambiar de mazo con teclado o lector de pantalla.
+- [ ] Juntar código repetido: la regla de 4 copias, sumar cartas repetidas y los renglones de texto.
+- [ ] Ordenar `css/styles.css` por secciones; hay reglas repetidas.
+- [ ] Avisar si cambiar el acabado falla sin conexión.
+- [ ] La fecha del archivo de “Guardar copia” puede salir con un día de más por la noche.
 
 ## Cuando haya usuarios propios
 

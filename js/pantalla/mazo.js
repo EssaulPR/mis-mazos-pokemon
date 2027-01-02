@@ -128,7 +128,6 @@ function renderAuto() {
 $("#main").addEventListener("focusout", () => { if (renderLater) setTimeout(() => { if (renderLater) renderAuto(); }, 400); });   // la espera deja terminar el clic que quitó el foco
 
 /* ---------- eventos: barra lateral y mazo ---------- */
-document.querySelector(".lang").addEventListener("click", e => { const b = e.target.closest("[data-lang]"); if (b) setLang(b.dataset.lang); });
 $("#deckList").addEventListener("click", e => {
   const li = e.target.closest("[data-deck]"); if (!li) return;
   ui.current = li.dataset.deck; ui.view = "deck"; ui.filter = "all"; save(); render();
