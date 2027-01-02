@@ -87,21 +87,6 @@ function shopText() {
 
 /* ---------- exportar un mazo: todas, las que faltan o las que ya tengo ---------- */
 const FILTER_LABEL = { all: "fAll", miss: "fMiss", have: "fOwned" };
-// Cada línea es "tengo/necesito nombre número/total · set · estado": Importar también la entiende
-function exportDeckText(d, f) {
-  const cards = filterCards(d, f), sum = (cs, fn) => cs.reduce((a, c) => a + fn(c), 0);
-  const have = sum(cards, c => Math.min(c.have, c.qty)), need = sum(cards, c => c.qty), miss = need - have;
-  const lines = [f === "all" ? `${d.name} (${have}/${need} · ${t("missingN", { n: miss })})`
-    : `${d.name} · ${t(FILTER_LABEL[f])} (${t("cardsN", { n: f === "miss" ? miss : have })})`];
-  for (const k of CAT_ORDER) {
-    const cs = cards.filter(c => c.category === k);
-    if (!cs.length) continue;
-    lines.push("", `${cat(k)}: ${sum(cs, f === "miss" ? missOf : c => c.qty)}`);
-    cs.forEach(c => lines.push(`${Math.min(c.have, c.qty)}/${c.qty} ${c.name}${c.number ? " " + numLabel(c) : ""}${c.set ? " · " + c.set : ""} · ${missOf(c) ? "✗ " + t("missingN", { n: missOf(c) }) : "✓ " + t("complete")}`));
-  }
-  return lines.join("\n");
-}
-
 // La lista como la escribe Pokémon TCG Live: "4 Ultra Ball MEG 131", siempre en inglés. Junto a cada título va cuántas cartas distintas hay
 const LIVE_TITLE = { pokemon: "Pokémon", trainer: "Trainer", energy: "Energy" };
 function liveCode(setId) {
@@ -111,11 +96,12 @@ function liveCode(setId) {
 function liveLine(c) {
   const kind = c.basicEnergy && Object.keys(ENERGY).find(k => energyName(c.name) === `${ENERGY[k]} Energy`);
   const code = c.id && c.number ? liveCode(setIdOf(c.id)) : "";
-  return { text: [c.qty, kind ? `Basic {${kind}} Energy` : c.name, code && `${code} ${c.number.replace(/^0+(?=\d)/, "")}`].filter(Boolean).join(" "), ok: !!code };
+  return { text: [c.qty, kind ? `Basic {${kind}} Energy` : c.name, code ? `${code} ${c.number.replace(/^0+(?=\d)/, "")}` : c.number && numLabel(c)].filter(Boolean).join(" "), ok: !!code };
 }
 // unsure: cartas sin siglas o sin número, que Live quizá no reconozca
-function liveDeck(d) {
-  const blocks = CAT_ORDER.map(k => [k, d.cards.filter(c => c.category === k)]).filter(([, cs]) => cs.length)
+function liveDeck(d, f) {
+  const cards = filterCards(d, f).map(c => f === "miss" ? { ...c, qty: missOf(c) } : c);   // de las que faltan, solo las copias que faltan
+  const blocks = CAT_ORDER.map(k => [k, cards.filter(c => c.category === k)]).filter(([, cs]) => cs.length)
     .map(([k, cs]) => [`${LIVE_TITLE[k]}: ${cs.length}`, ...cs.map(c => liveLine(c).text)].join("\n"));
-  return { text: [...blocks, `Total Cards: ${d.cards.reduce((a, c) => a + c.qty, 0)}`].join("\n\n"), unsure: d.cards.filter(c => !liveLine(c).ok).map(c => c.name) };
+  return { text: [...blocks, `Total Cards: ${cards.reduce((a, c) => a + c.qty, 0)}`].join("\n\n"), unsure: cards.filter(c => !liveLine(c).ok).map(c => c.name) };
 }

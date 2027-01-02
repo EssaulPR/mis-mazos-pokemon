@@ -77,7 +77,7 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 
 ## Qué se ha hecho
 
-- Importar y exportar con **listas de texto**; el JSON sigue funcionando por dentro. También en el formato de **Pokémon TCG Live**, que es el del ejemplo de Importar. Exportar ofrece **Mazo** (ese formato) o **Cartas** (con las que se tienen).
+- Importar y exportar con **listas de texto**; el JSON sigue funcionando por dentro. También en el formato de **Pokémon TCG Live**, que es el del ejemplo de Importar. Exportar solo usa ese formato; “Copiar mazo completo” sí dice cuántas se tienen (`1/2 Mew ex`).
 - Al importar se marca qué cartas ya se tienen, todas de una vez o tocando cada una.
 - Mejoras y correcciones de dos pruebas de usuario nuevo.
 - **Buscador**: todas las cartas en páginas de 50, búsqueda por nombre o número, filtros por clase de carta, tipo, etapa (Básico, Fase 1, Fase 2), clase (ex, Mega, V, VMAX, VSTAR, GX…), expansión y letra de regulación (cuadro de una sola letra; con ella, la lista de expansiones muestra solo los años y expansiones donde sale); resultados y expansiones separados por año.

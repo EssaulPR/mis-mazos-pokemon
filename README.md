@@ -16,7 +16,7 @@ Página para armar mazos de Pokémon TCG, marcar las cartas que ya tienes y ver 
 - **Guardar, exportar e importar**:
   - Todo se guarda solo en el navegador.
   - **Guardar copia** descarga un archivo con todos tus mazos. Para recuperarlos, usa **Importar**.
-  - **Exportar lista** saca una lista de texto, que se puede volver a importar. **Mazo** lo saca completo como lo escribe Pokémon TCG Live, para importarlo en el juego. **Cartas** dice de cada una si está completa o cuántas te faltan, y eliges cuáles (**Todas**, **Me faltan** o **Ya tengo**; empieza con el filtro que estás viendo).
+  - **Exportar lista** saca la lista como la escribe Pokémon TCG Live, para importarla en el juego o aquí mismo. Eliges qué cartas: **Todas**, **Me faltan** (solo las copias que faltan) o **Ya tengo**; empieza con el filtro que estás viendo.
   - **Importar** acepta una lista o una copia guardada, y antes de guardar te enseña qué tienes y qué te falta de cada mazo. Si lo agregas como mazo nuevo, ahí mismo puedes ponerle nombre y descripción. También marcas cuáles ya tienes: todas de una vez, o tocando cada carta para pasarla de “Lo que te falta” a “Lo que tienes” y al revés.
   - **Guardado automático** (solo aparece en Chrome y Edge de computadora) guarda cada cambio en un archivo de tu computadora.
 

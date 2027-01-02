@@ -7,21 +7,17 @@ function openExport() {
   $("#expTitle").textContent = t("expTitle", { name: d.name });
   for (const f of Object.keys(FILTER_LABEL)) $(`#expN-${f}`).textContent = filterCards(d, f).length;
   $(`#dlgExport input[name="expWhat"][value="${ui.filter}"]`).checked = true;   // empieza con lo que estás viendo
-  $(`#dlgExport input[name="expFormat"][value="${ui.filter === "all" ? "deck" : "cards"}"]`).checked = true;
   renderExport();
   $("#dlgExport").showModal();
 }
-// Lo que se va a copiar o descargar. "Mazo" va completo, como lo escribe Pokémon TCG Live; "Cartas" dice cuáles se tienen
+// Lo que se va a copiar o descargar
 function exportNow() {
-  const d = deck();
-  if (expChoice("expFormat") === "deck") return { ...liveDeck(d), n: d.cards.length, file: `${slug(d.name)}.txt`, whole: true };
-  const f = expChoice("expWhat"), n = filterCards(d, f).length;
-  return { text: n ? exportDeckText(d, f) : t("noFilter"), n, file: `${slug(d.name)}${"-" + slug(t(f === "all" ? "expCards" : FILTER_LABEL[f]))}.txt` };
+  const d = deck(), f = expChoice("expWhat"), n = filterCards(d, f).length, { text, unsure } = liveDeck(d, f);
+  return { text: n ? text : t("noFilter"), n, unsure, file: `${slug(d.name)}${f === "all" ? "" : "-" + slug(t(FILTER_LABEL[f]))}.txt` };
 }
 function renderExport() {
   const x = exportNow();
-  $("#expWhatBox").hidden = !!x.whole;
-  $("#expHint").textContent = !x.whole ? t("expHint") : t("expDeckHint") + (x.unsure.length ? " " + t("expUnsure", { names: x.unsure.join(", ") }) : "");
+  $("#expHint").textContent = t("expHint") + (x.unsure.length ? " " + t("expUnsure", { names: x.unsure.join(", ") }) : "");
   $("#expPreview").value = x.text;
   $("#expPreview").scrollTop = 0;
   $("#expCopy").disabled = $("#expDownload").disabled = !x.n;

@@ -26,7 +26,7 @@ test("exportar e importar deja las mismas cartas", () => {
   for (const [total, , cs] of Object.values(raw.sets)) for (const [num, n, k] of cs.slice(0, 1)) if (/^\d+$/.test(num) && total) cartas.push({ name: raw.names[n], number: num, setTotal: total, category: k[0] === "p" ? "pokemon" : "trainer" });
   assert.ok(cartas.length > 100);
   const d = { name: "Prueba", cards: cartas.map((c, i) => ({ ...c, uid: "u" + i, id: null, set: "", qty: i % 4 + 1, have: i % 2 })) };
-  const vuelta = leerLista(p.usar(`exportDeckText(${JSON.stringify(d)}, "all")`));
+  const vuelta = leerLista(p.usar(`deckText(${JSON.stringify(d)})`));
   assert.equal(vuelta.name, "Prueba");
   const clave = c => `${c.qty} ${c.have} ${c.name} ${parseInt(c.number, 10)}`;
   assert.deepEqual(vuelta.cards.map(clave).sort(), d.cards.map(clave).sort());
@@ -91,7 +91,7 @@ test("Pokémon TCG Live: leer una lista real y volver a exportarla da el mismo t
   for (const l of texto.split("\n")) { const m = l.match(/^(\S+): \d+$/); if (m) cat = titulos[m[1]]; else if (/^\d/.test(l)) tipos.push(cat); }
   const r = q.plano(`(() => { const l = parseList(${JSON.stringify(texto)}, []), tipos = ${JSON.stringify(tipos)};
     const cards = l.cards.map((c, i) => ({ ...c, category: tipos[i], basicEnergy: tipos[i] === "energy", id: fichas[c.set] + "-" + c.number.padStart(3, "0"), number: c.number.padStart(3, "0") }));
-    return { nombre: l.name, n: cards.length, ...liveDeck({ cards }) }; })()`);
+    return { nombre: l.name, n: cards.length, ...liveDeck({ cards }, "all") }; })()`);
   assert.deepEqual([r.nombre, r.n, r.unsure], ["", 25, []]);
   assert.equal(r.text, texto);
 });
@@ -101,4 +101,10 @@ test("Pokémon TCG Live: promos, cartas sin siglas y la marca PH", () => {
   assert.deepEqual(linea({ qty: 2, name: "Mi carta", id: null, number: "" }), { text: "2 Mi carta", ok: false });
   const c = q.plano(`splitCard("Night Stretcher SFA 61 PH")`);
   assert.deepEqual([c.name, c.set, c.number], ["Night Stretcher", "SFA", "61"]);
+});
+test("exportar las que faltan lleva solo las copias que faltan", () => {
+  const cards = [{ name: "Ultra Ball", id: "me01-131", number: "131", category: "trainer", qty: 4, have: 1 }, { name: "Judge", id: "me03-076", number: "076", category: "trainer", qty: 2, have: 2 }];
+  const r = f => abrir().plano(`liveDeck(${JSON.stringify({ cards })}, "${f}").text`);
+  assert.equal(r("miss"), "Trainer: 1\n3 Ultra Ball MEG 131\n\nTotal Cards: 3");
+  assert.equal(r("have"), "Trainer: 1\n2 Judge POR 76\n\nTotal Cards: 2");
 });
