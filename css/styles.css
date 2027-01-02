@@ -343,3 +343,19 @@ h1{font-size:1.2rem}
 .pager input{width:4.2em;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);text-align:center}
 .btn:disabled{opacity:.45;cursor:default}
 @media (max-width:480px){.pager{flex-wrap:nowrap;gap:8px;white-space:nowrap}.pager label span{display:none}}
+.set-tag{display:block;font-size:.78rem;line-height:1.35;color:var(--ink)}
+.set-tag i{font-style:normal;color:var(--muted)}
+.set-tag b,.info .set-tag b,.res .set-tag b,.pick-opt .set-tag b{font-size:inherit;font-weight:600;opacity:1}
+.set-tag img,.res .set-tag img,.pick-opt .set-tag img{width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-right:4px;padding:1px;border-radius:4px;background:#fff}
+.set-tag abbr{text-decoration:none;font-size:.9em;font-weight:700;padding:0 5px;border:1px solid var(--line);border-radius:5px;color:var(--muted);white-space:nowrap}
+.set-tag small,.res .set-tag small,.pick-opt .set-tag small{display:block;font-size:.95em;color:var(--muted)}
+.pick-opt .set-tag{font-size:.7rem}
+#zoomCap .set-tag{color:inherit}
+#zoomCap .set-tag i,#zoomCap .set-tag abbr,#zoomCap .set-tag small{color:inherit}
+@media (max-width:480px){
+  .shop-deck table{font-size:.8rem}
+  .shop-deck th,.shop-deck td{padding-inline:4px}
+  .shop-deck th{font-size:.66rem;letter-spacing:0}
+  .shop-deck .mini{width:30px}
+  .shop-deck .set-tag{font-size:.72rem}
+}

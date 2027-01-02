@@ -229,16 +229,28 @@ async function loadSets() {
     if (c && Date.now() - c.fetched < 7 * 86400e3) { sets = c; return; }
   } catch {}
   try {
-    const [list, pocket] = await Promise.all([getJSON(`${API}/sets`), getJSON(`${API}/series/tcgp`).catch(() => ({ sets: [] }))]);
+    const [list, pocket, es] = await Promise.all([getJSON(`${API}/sets`), getJSON(`${API}/series/tcgp`).catch(() => ({ sets: [] })), getJSON(`${API_ES}/sets`).catch(() => [])]);
+    const inEs = Object.fromEntries(es.map(s => [s.id, s.name]));
     const skip = new Set(pocket.sets.map(s => s.id));
     const map = {};
-    list.forEach((s, i) => { map[s.id] = { name: s.name, total: s.cardCount?.official, count: s.cardCount?.total, order: i, pocket: skip.has(s.id) }; });
+    list.forEach((s, i) => { map[s.id] = { name: s.name, total: s.cardCount?.official, count: s.cardCount?.total, order: i, pocket: skip.has(s.id), es: inEs[s.id] !== s.name ? inEs[s.id] : undefined, symbol: s.symbol }; });
     sets = { fetched: Date.now(), map };
     localStorage.setItem(SETS_KEY, JSON.stringify(sets));
   } catch (e) { console.warn("sets", e); sets = { fetched: 0, map: {} }; }
 }
 const setIdOf = id => id.slice(0, id.lastIndexOf("-"));
 const setInfo = id => sets?.map[setIdOf(id)] || {};
+// En español se agrega el nombre con el que se vende: "Delta Reign (Dominio Delta)"
+const setLabel = s => lang === "es" && s?.es ? `${s.name} (${s.es})` : s?.name || "";
+// Siglas impresas abajo en la carta; solo las traen las de Escarlata y Púrpura en adelante
+const setCode = id => /^(sv|me|30th)/.test(id) && Object.keys(window.SIGLAS).find(k => window.SIGLAS[k].split(" ").includes(id)) || "";
+// De qué expansión es una carta: nombre y siglas (o el símbolo, en las que no traen siglas). short = sin la palabra "Expansión"
+function setTag(cardId, own = "", short = false) {
+  const id = cardId ? setIdOf(cardId) : "", s = id && sets?.map[id];
+  const official = s && (!own || own === s.name), name = official ? s.name : own || id, code = official && setCode(id);
+  if (!name) return "";
+  return `<span class="set-tag">${official && s.symbol && !code ? `<img src="${esc(s.symbol)}.webp" alt="" loading="lazy" onerror="this.remove()">` : ""}${short ? "" : `<i>${t("fSet")}:</i> `}<b>${esc(name)}</b>${code ? ` <abbr title="${esc(t("codeTitle"))}">${esc(code)}</abbr>` : ""}${official && lang === "es" && s.es ? `<small>${esc(s.es)}</small>` : ""}</span>`;
+}
 const isPocket = id => setInfo(id).pocket || /^(A\d|P-A|B\d)/.test(setIdOf(id));
 
 function cardFromDetail(d) {
@@ -302,7 +314,8 @@ function cardRow(c) {
     <button class="thumb" data-act="zoom" title="${esc(t("zoomTitle"))}">${img}</button>
     <div class="info">
       <b>${esc(cardLabel(c.name))}</b>
-      <span class="num">${numLabel(c) ? `<em>${esc(numLabel(c))}</em>` : ""}${esc(c.set)}${c.price?.variant ? " · " + esc(variantName(c.price.variant)) : ""}</span>
+      <span class="num">${numLabel(c) ? `<em>${esc(numLabel(c))}</em>` : ""}${c.price?.variant ? esc(variantName(c.price.variant)) : ""}</span>
+      ${setTag(c.id, c.set)}
       ${c.note ? `<span class="note" title="${esc(c.note)}">${esc(c.note)}</span>` : ""}
       ${priceTxt}
     </div>
@@ -411,7 +424,7 @@ function shopTable(rows, withDeck) {
     const p = unitPrice(c); n += miss; if (p != null) total += p * miss;
     return `<tr>
       <td>${c.image ? `<img class="mini" loading="lazy" src="${esc(c.image)}/low.webp" alt="">` : ""}</td>
-      <td><b>${esc(cardLabel(c.name))}</b><br><small>${esc(numLabel(c))} ${esc(c.set)}</small></td>
+      <td><b>${esc(cardLabel(c.name))}</b><br><small>${esc(numLabel(c))}</small> ${setTag(c.id, c.set, true)}</td>
       ${withDeck ? `<td><small>${esc([...new Set(decks)].join(", "))}</small></td>` : ""}
       <td class="r">${miss}</td><td class="r">${fmt(p)}</td><td class="r">${p == null ? "—" : fmt(p * miss)}</td>
     </tr>`;
@@ -660,7 +673,7 @@ $("#main").addEventListener("click", e => {
   } else if (act === "zoom") {
     if (!c.image) return openCard(c);
     $("#zoomImg").src = c.image + "/high.webp"; $("#zoomImg").alt = c.name;
-    $("#zoomCap").textContent = `${c.name} · ${numLabel(c)} ${c.set}`;
+    $("#zoomCap").innerHTML = `${esc(cardLabel(c.name))} · ${esc(numLabel(c))}<br>${setTag(c.id, c.set)}`;
     $("#dlgZoom").showModal();
   } else if (act === "edit") openCard(c);
   else if (act === "del") removeCard(d, c);
@@ -740,7 +753,7 @@ function showFilters() {
   fill($("#kindChips"), chip("kind", "", !f.kind, t("fAll")) + Object.keys(KINDS).map(k => chip("kind", k, f.kind === k, t("kind." + k))).join(""));
   $("#typeChips").hidden = !types.length;
   fill($("#typeChips"), `<span>${t("typeLabel")}</span>` + chip("type", "", !f.type, t("fAll")) + types.map(k => chip("type", k, f.type === k, k === "special" ? t("special") : t("en." + TYPES[k]))).join(""));
-  $("#setFilter").innerHTML = `<option value="">${esc(t("allSets"))}</option>` + catalog.ids.map(id => `<option value="${esc(id)}" ${id === f.set ? "selected" : ""}>${esc(sets?.map[id]?.name || id)}</option>`).join("");
+  $("#setFilter").innerHTML = `<option value="">${esc(t("allSets"))}</option>` + catalog.ids.map(id => `<option value="${esc(id)}" ${id === f.set ? "selected" : ""}>${esc([setLabel(sets?.map[id]) || id, setCode(id)].filter(Boolean).join(" · "))}</option>`).join("");
   $("#clearFilters").hidden = !(f.kind || f.type || f.set);
 }
 function setFilter(change) {
@@ -888,7 +901,8 @@ function showPage(page) {
     const nl = si.total && /^\d+$/.test(c.localId) ? `${c.localId}/${String(si.total).padStart(3, "0")}` : c.localId;
     return `<button class="res" data-id="${esc(c.id)}">
       <div class="img">${c.image ? `<img loading="lazy" src="${esc(c.image)}/low.webp" alt="">` : t("noPhoto")}</div>
-      <b>${esc(cardLabel(c.name))}</b><small>${esc(nl)} · ${esc(si.name || setIdOf(c.id))}</small>
+      <b>${esc(cardLabel(c.name))}</b><small>${esc(nl)}</small>
+      ${setTag(c.id)}
       <span class="p" data-price="${esc(c.id)}">…</span>
     </button>`;
   }).join("");
@@ -1244,7 +1258,7 @@ const clearImportError = () => { const b = $("#importError"); b.hidden = true; b
 /* ---------- expansiones escritas a mano ---------- */
 const plain = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
 const setsByCode = s => (window.SIGLAS[s.trim().toUpperCase()] || "").split(" ").filter(Boolean);
-const setsByName = s => { const n = plain(s); return n ? Object.keys(sets?.map || {}).filter(id => !sets.map[id].pocket && plain(sets.map[id].name) === n) : []; };
+const setsByName = s => { const n = plain(s); return n ? Object.keys(sets?.map || {}).filter(id => !sets.map[id].pocket && (plain(sets.map[id].name) === n || plain(sets.map[id].es || "") === n)) : []; };
 // "SFA", "Shrouded Fable" o solo "Shrouded" → ids de las expansiones que pueden ser
 function resolveSet(s) {
   if (!s) return [];
@@ -1527,7 +1541,7 @@ function importPicks(d, i) {
         const si = setInfo(x.id), nl = numLabel({ number: x.localId, setTotal: si.total });
         return `<button type="button" class="pick-opt" data-pick="${esc(x.id)}" aria-pressed="${x.id === c.id}" aria-label="${esc(`${x.name} ${nl} ${si.name || ""}`)}">
           <span class="img">${x.image ? `<img loading="lazy" src="${esc(x.image)}/low.webp" alt="">` : t("noPhoto")}</span>
-          ${mixed ? `<b>${esc(x.name)}</b>` : ""}<b>${esc(nl)}</b><small>${esc(si.name || "")}</small><span class="p">…</span></button>`;
+          ${mixed ? `<b>${esc(x.name)}</b>` : ""}<b>${esc(nl)}</b>${setTag(x.id, "", true)}<span class="p">…</span></button>`;
       }).join("")}</div></div>`;
   }).join("")}</details>`;
 }
@@ -1733,6 +1747,7 @@ load();
 render();
 showRate();
 const setsReady = loadSets();
+setsReady.then(() => { if (!document.activeElement?.matches("input, textarea")) render(); });   // ya con símbolo y siglas de cada expansión
 showSaveState();
 restoreHandle();
 loadRates().then(() => { render(); refreshPrices(false); });
