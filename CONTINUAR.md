@@ -91,7 +91,7 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 
 ## En qué quedó (1 de enero de 2027)
 
-En `main` está publicado `?v=20270112`. La imagen de cada mazo y la limpieza de la segunda revisión (`?v=20270113`) están en la rama de trabajo hasta que se aprueben. Lo siguiente, si se pide:
+Todo lo anterior está publicado en `main`, con `?v=20270113`. No hay trabajo a medias. Lo siguiente, si se pide:
 
 1. Confirmar en el aparato de quien lleva el proyecto que ya no salta al tocar + o −. El salto no se pudo reproducir en Chrome de computadora; se corrigió la causa probable.
 2. La etapa 4 de PLAN.md (mejoras que no urgen) y el `?v=` automático de la etapa 3.
