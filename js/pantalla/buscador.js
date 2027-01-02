@@ -36,15 +36,17 @@ function showFilters() {
   row("#specialChips", "special", "specialLabel", ["normal", ...Object.keys(SPECIALS).filter(k => k !== "rare")], "sp.");
   $("#filterHelp").textContent = [f.stage && t("stageHelp." + f.stage), f.special && t("spHelp." + f.special), catalog.marks.includes(f.mark) && t("markHelp", { m: f.mark })].filter(Boolean).join(" ");
   const opt = (v, label) => `<option value="${esc(v)}" ${v === f.set ? "selected" : ""}>${esc(label)}</option>`;
-  const years = [...new Set(catalog.ids.map(yearOf))];
-  $("#setFilter").innerHTML = opt("", t("allSets")) + years.map(y => `<optgroup label="${esc(y || t("noYear"))}">${y ? opt("y:" + y, t("allYear", { y })) : ""}${
-    catalog.ids.filter(id => yearOf(id) === y).map(id => opt(id, [setLabel(sets?.map[id]) || id, setCode(id)].filter(Boolean).join(" · "))).join("")}</optgroup>`).join("");
+  const ids = setsWithMark(f.mark), years = [...new Set(ids.map(yearOf))];   // con una letra, solo los años y expansiones donde sale
+  $("#setFilter").innerHTML = opt("", ids === catalog.ids ? t("allSets") : t("allSetsMark", { m: f.mark })) + years.map(y => `<optgroup label="${esc(y || t("noYear"))}">${y ? opt("y:" + y, t("allYear", { y })) : ""}${
+    ids.filter(id => yearOf(id) === y).map(id => opt(id, [setLabel(sets?.map[id]) || id, setCode(id)].filter(Boolean).join(" · "))).join("")}</optgroup>`).join("");
   if ($("#markFilter").value !== f.mark) $("#markFilter").value = f.mark;
   $("#clearFilters").hidden = !Object.values(f).some(Boolean);
 }
 function setFilter(change) {
   Object.assign(search.f, change);
   if ("kind" in change) search.f.type = search.f.stage = search.f.special = "";
+  const { set, mark } = search.f;   // si la expansión o el año elegido no tiene esa letra, se vuelve a "todas"
+  if (catalog && set && mark && !setsWithMark(mark).some(id => set === id || set === "y:" + yearOf(id))) search.f.set = "";
   showFilters(); runSearch();
 }
 

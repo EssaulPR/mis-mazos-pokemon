@@ -78,7 +78,7 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 
 - Importar y exportar con **listas de texto**; el JSON sigue funcionando por dentro.
 - Mejoras y correcciones de dos pruebas de usuario nuevo.
-- **Buscador**: todas las cartas en páginas de 50, búsqueda por nombre o número, filtros por clase de carta, tipo, etapa (Básico, Fase 1, Fase 2), clase (ex, Mega, V, VMAX, VSTAR, GX…), expansión y letra de regulación (cuadro de una sola letra); resultados y expansiones separados por año.
+- **Buscador**: todas las cartas en páginas de 50, búsqueda por nombre o número, filtros por clase de carta, tipo, etapa (Básico, Fase 1, Fase 2), clase (ex, Mega, V, VMAX, VSTAR, GX…), expansión y letra de regulación (cuadro de una sola letra; con ella, la lista de expansiones muestra solo los años y expansiones donde sale); resultados y expansiones separados por año.
 - La **expansión** se ve en cada carta.
 - **Revisión del código** por un agente experto; de ahí salió PLAN.md.
 - **Etapa 1, proteger los mazos**: dos pestañas abiertas, datos dañados, navegador lleno o bloqueado, notas a medio escribir y archivos raros.
@@ -88,7 +88,7 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 
 ## En qué quedó (1 de enero de 2027)
 
-Todo lo anterior está publicado en `main`, salvo el filtro por letra de regulación (`?v=20270111`), que está en la rama de trabajo hasta que se apruebe. No hay trabajo a medias. Lo siguiente, si se pide:
+Todo lo anterior está publicado en `main`, salvo el filtro por letra de regulación (`?v=20270112`), que está en la rama de trabajo hasta que se apruebe. No hay trabajo a medias. Lo siguiente, si se pide:
 
 1. Confirmar en el aparato de quien lleva el proyecto que ya no salta al tocar + o −. El salto no se pudo reproducir en Chrome de computadora; se corrigió la causa probable.
 2. La etapa 4 de PLAN.md (mejoras que no urgen) y el `?v=` automático de la etapa 3.

@@ -29,6 +29,12 @@ async function fetchSet(id) {
   return { list, kind, mark, date: info.releaseDate || "" };
 }
 const yearOf = setId => catalog?.date.get(setId)?.slice(0, 4) || "";
+// Expansiones donde sale una letra de regulación; sin letra, o con una que no existe, todas
+function setsWithMark(m) {
+  if (!m || !catalog.marks.includes(m)) return catalog.ids;
+  const has = new Set([...catalog.mark].filter(([, v]) => v === m).map(([id]) => setIdOf(id)));
+  return catalog.ids.filter(id => has.has(id));
+}
 function loadCatalog() {
   return catalogReady ||= (async () => {
     const [raw] = await Promise.all([getJSON("js/cartas.json?" + VERSION, 30000), setsReady]);
