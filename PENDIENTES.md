@@ -7,7 +7,7 @@ En orden de lo que más ayuda:
 - [ ] **Celular real**: agregar cartas, filtros, teclado, botones al tacto y pasar los mazos a otro celular con “Guardar copia” e “Importar”.
 - [ ] **El salto al tocar + o −**: confirmar en el aparato donde pasaba que la página ya no se va hacia arriba.
 - [ ] **Romper la página**: listas enormes, sin internet, TCGdex caído. Ya se probaron datos dañados, copias raras, navegador lleno y dos pestañas.
-- [ ] **Jugador experto**: armar un mazo real de 60 cartas, pegar listas de Pokémon TCG Live, revisar versiones y precios.
+- [ ] **Jugador experto**: armar un mazo real de 60 cartas, pegar listas de Pokémon TCG Live, exportar un mazo e importarlo en el juego (sobre todo con promos `PR-SV`), revisar versiones y precios.
 - [ ] **Accesibilidad**: usarla solo con teclado, con lector de pantalla, y revisar contraste y tamaño de botones. Opcional: plugin Axe Accessibility.
 - [ ] **Velocidad**: carga en un celular lento o con pocos datos.
 - [ ] **Seguridad**: que una lista o copia de otra persona no pueda ejecutar código en la página.

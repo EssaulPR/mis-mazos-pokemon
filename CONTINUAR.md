@@ -77,7 +77,8 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 
 ## Qué se ha hecho
 
-- Importar y exportar con **listas de texto**; el JSON sigue funcionando por dentro.
+- Importar y exportar con **listas de texto**; el JSON sigue funcionando por dentro. También en el formato de **Pokémon TCG Live**, que es el del ejemplo de Importar.
+- Al importar se marca qué cartas ya se tienen, todas de una vez o tocando cada una.
 - Mejoras y correcciones de dos pruebas de usuario nuevo.
 - **Buscador**: todas las cartas en páginas de 50, búsqueda por nombre o número, filtros por clase de carta, tipo, etapa (Básico, Fase 1, Fase 2), clase (ex, Mega, V, VMAX, VSTAR, GX…), expansión y letra de regulación (cuadro de una sola letra; con ella, la lista de expansiones muestra solo los años y expansiones donde sale); resultados y expansiones separados por año.
 - La **expansión** se ve en cada carta.
@@ -91,7 +92,7 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 
 ## En qué quedó (1 de enero de 2027)
 
-Todo lo anterior está publicado en `main`, con `?v=20270114`. No hay trabajo a medias. Lo siguiente, si se pide:
+Todo lo anterior está en la rama de trabajo, con `?v=20270115`. En `main` está `?v=20270114`: falta publicar el formato de Pokémon TCG Live y marcar cuáles se tienen al importar. Lo siguiente, si se pide:
 
 1. Confirmar con quien lleva el proyecto que ya no salta al tocar + o −. Ya probó la página y le gustó, pero no mencionó el salto en particular; no se pudo reproducir en Chrome de computadora y se corrigió la causa probable.
 2. La etapa 4 de PLAN.md (mejoras que no urgen) y el `?v=` automático de la etapa 3.
@@ -99,6 +100,8 @@ Todo lo anterior está publicado en `main`, con `?v=20270114`. No hay trabajo a 
 
 ## Cosas que conviene saber
 
+- `liveDeck()` (en `cuentas.js`) escribe la lista como Pokémon TCG Live: en inglés, siglas de `siglas.js`, número sin ceros y, junto a cada título, cuántas cartas **distintas** hay. `pruebas/lista-live.txt` es una exportación real del juego: leerla y volver a exportarla debe dar el mismo texto.
+- Las siglas de las promos salen como `PR-SV`; no se ha comprobado con el juego.
 - En `mazo.js`, `renderDeck()` y `renderSide()` comparan lo nuevo con lo que ya se ve y cambian solo lo distinto (`patch`). Después de tocar una carta se usa `renderAt(uid)`, que la deja en el mismo lugar de la pantalla. No volver a `main.innerHTML = …` para el mismo mazo: regresaría el salto.
 - La imagen elegida se guarda en `cover`, un dato **opcional** del mazo con la dirección de la foto en TCGdex (`isCover` la revisa). Sin él, `deckCover()` escoge una: primero un Pokémon especial. No hizo falta migración. Elegir una imagen nunca cambia las cartas.
 - `findCards()` y `likeQueries()` los usan los dos buscadores, el de agregar cartas y el de la imagen. Un cambio ahí afecta a los dos.

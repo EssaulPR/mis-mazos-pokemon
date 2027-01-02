@@ -78,3 +78,27 @@ test("buscar con nombre, número o los dos: lo mismo para agregar cartas y para 
   q.usar("catalog = null");
   assert.equal(await ids("1"), null);                      // un número suelto no alcanza sin el catálogo
 });
+
+// pruebas/lista-live.txt es una exportación real del juego
+const conFicha = () => {
+  const q = abrir(), code = { ASC: "me02.5", TWM: "sv06", JTG: "sv09", SFA: "sv06.5", POR: "me03", SSP: "sv08", CRI: "me04", TEF: "sv05", MEG: "me01", MEE: "mee" };
+  q.usar(`window.fichas = ${JSON.stringify(code)}`);
+  return q;
+};
+test("Pokémon TCG Live: leer una lista real y volver a exportarla da el mismo texto", () => {
+  const q = conFicha(), texto = leer("pruebas/lista-live.txt").trim(), titulos = { "Pokémon": "pokemon", Trainer: "trainer", Energy: "energy" };
+  let cat = ""; const tipos = [];
+  for (const l of texto.split("\n")) { const m = l.match(/^(\S+): \d+$/); if (m) cat = titulos[m[1]]; else if (/^\d/.test(l)) tipos.push(cat); }
+  const r = q.plano(`(() => { const l = parseList(${JSON.stringify(texto)}, []), tipos = ${JSON.stringify(tipos)};
+    const cards = l.cards.map((c, i) => ({ ...c, category: tipos[i], basicEnergy: tipos[i] === "energy", id: fichas[c.set] + "-" + c.number.padStart(3, "0"), number: c.number.padStart(3, "0") }));
+    return { nombre: l.name, n: cards.length, ...liveDeck({ cards }) }; })()`);
+  assert.deepEqual([r.nombre, r.n, r.unsure], ["", 25, []]);
+  assert.equal(r.text, texto);
+});
+test("Pokémon TCG Live: promos, cartas sin siglas y la marca PH", () => {
+  const q = abrir(), linea = c => q.plano(`liveLine(${JSON.stringify(c)})`);
+  assert.deepEqual(linea({ qty: 1, name: "Pecharunt", id: "svp-149", number: "149" }), { text: "1 Pecharunt PR-SV 149", ok: true });
+  assert.deepEqual(linea({ qty: 2, name: "Mi carta", id: null, number: "" }), { text: "2 Mi carta", ok: false });
+  const c = q.plano(`splitCard("Night Stretcher SFA 61 PH")`);
+  assert.deepEqual([c.name, c.set, c.number], ["Night Stretcher", "SFA", "61"]);
+});

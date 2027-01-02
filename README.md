@@ -16,8 +16,8 @@ Página para armar mazos de Pokémon TCG, marcar las cartas que ya tienes y ver 
 - **Guardar, exportar e importar**:
   - Todo se guarda solo en el navegador.
   - **Guardar copia** descarga un archivo con todos tus mazos. Para recuperarlos, usa **Importar**.
-  - **Exportar lista** saca una lista de texto. Eliges qué cartas (**Todas**, **Me faltan** o **Ya tengo**; empieza con el filtro que estás viendo) y dice de cada una si está completa o cuántas te faltan. Se puede volver a importar.
-  - **Importar** acepta una lista o una copia guardada, y antes de guardar te enseña qué tienes y qué te falta de cada mazo. Si lo agregas como mazo nuevo, ahí mismo puedes ponerle nombre y descripción.
+  - **Exportar lista** saca una lista de texto. Eliges qué cartas (**Todas**, **Me faltan** o **Ya tengo**; empieza con el filtro que estás viendo) y dice de cada una si está completa o cuántas te faltan. Se puede volver a importar. Con **Pokémon TCG Live** saca el mazo completo como lo escribe el juego, para importarlo allá.
+  - **Importar** acepta una lista o una copia guardada, y antes de guardar te enseña qué tienes y qué te falta de cada mazo. Si lo agregas como mazo nuevo, ahí mismo puedes ponerle nombre y descripción. También marcas cuáles ya tienes: todas de una vez, o tocando cada carta para pasarla de “Lo que te falta” a “Lo que tienes” y al revés.
   - **Guardado automático** (solo aparece en Chrome y Edge de computadora) guarda cada cambio en un archivo de tu computadora.
 
 ## Formato de la lista
@@ -34,7 +34,7 @@ Mi mazo
 
 - `2` es cuántas necesitas; `1/2` es “tengo 1 de 2”.
 - El número completo (`039/064`) casi siempre basta para saber qué carta es. La expansión es opcional, con su nombre o sus siglas (`SFA`; están en `js/siglas.js`).
-- También entiende las listas de Pokémon TCG Live (`4 Nest Ball SVI 181`). Las líneas como `Pokémon: 21` se ignoran.
+- También entiende las listas de Pokémon TCG Live (`4 Nest Ball SVI 181`), tal como las copia el juego. Las líneas como `Pokémon: 21` se ignoran, igual que la marca `PH` del final.
 - La cantidad también puede ir al final o con letra (`Pikachu x2`, `dos pikachu`), y `tengo 3 eevee` las marca como tuyas.
 - Si un nombre trae un error de dedo (`charizrd`), se usa el más parecido y te avisa para que lo revises.
 - Si no pones cantidad, cuenta como 1. Si la primera línea puede ser el nombre del mazo o una carta, Importar te deja cambiarlo.

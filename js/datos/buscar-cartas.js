@@ -22,6 +22,10 @@ async function findCard(c) {
     list = await apiSearch(c.name, null);
     if (list.length) c._doubt = "vNumMiss";
   }
+  if (!list.length && num && setsByCode(c.set || "").length) {   // siglas y número dicen cuál es, aunque el nombre no se reconozca
+    const ids = setsByCode(c.set), hit = (await apiSearch("", num)).filter(x => ids.includes(setIdOf(x.id)));
+    if (hit.length === 1) { list = hit; c._typo = [c.name, hit[0].name]; c.name = energyName(hit[0].name); }
+  }
   if (!list.length) {   // error de dedo: "charizrd"
     const like = (await suggestNames(c.name))[0];
     if (like) {

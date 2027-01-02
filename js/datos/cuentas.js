@@ -101,3 +101,21 @@ function exportDeckText(d, f) {
   }
   return lines.join("\n");
 }
+
+// La lista como la escribe Pokémon TCG Live: "4 Ultra Ball MEG 131", siempre en inglés. Junto a cada título va cuántas cartas distintas hay
+const LIVE_TITLE = { pokemon: "Pokémon", trainer: "Trainer", energy: "Energy" };
+function liveCode(setId) {
+  const codes = Object.keys(window.SIGLAS).filter(k => window.SIGLAS[k].split(" ").includes(setId));
+  return codes.find(k => k.startsWith("PR-")) || codes[0] || "";   // las promos llevan "PR-SV"
+}
+function liveLine(c) {
+  const kind = c.basicEnergy && Object.keys(ENERGY).find(k => energyName(c.name) === `${ENERGY[k]} Energy`);
+  const code = c.id && c.number ? liveCode(setIdOf(c.id)) : "";
+  return { text: [c.qty, kind ? `Basic {${kind}} Energy` : c.name, code && `${code} ${c.number.replace(/^0+(?=\d)/, "")}`].filter(Boolean).join(" "), ok: !!code };
+}
+// unsure: cartas sin siglas o sin número, que Live quizá no reconozca
+function liveDeck(d) {
+  const blocks = CAT_ORDER.map(k => [k, d.cards.filter(c => c.category === k)]).filter(([, cs]) => cs.length)
+    .map(([k, cs]) => [`${LIVE_TITLE[k]}: ${cs.length}`, ...cs.map(c => liveLine(c).text)].join("\n"));
+  return { text: [...blocks, `Total Cards: ${d.cards.reduce((a, c) => a + c.qty, 0)}`].join("\n\n"), unsure: d.cards.filter(c => !liveLine(c).ok).map(c => c.name) };
+}

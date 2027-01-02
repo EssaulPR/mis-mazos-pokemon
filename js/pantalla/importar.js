@@ -77,7 +77,6 @@ async function readImport(fileName, firstAs) {
     if (!list.cards.length) { $("#importStep1").hidden = false; $("#importStep2").hidden = true; return showImportError(t("badList"), iss.slice(0, 5).map(x => x.text)); }
     pending = [normalizeDeck({ name: list.name || base || t("importedName"), cards: list.cards }, null, iss)];
     pending[0]._first = list.unsure && isCard ? { text: list.unsure, asName: list.asName } : null;
-    pending[0]._ask = !list.saysHave;
     if (typed) pending[0]._new = typed;
     pendingIssues = [iss];
   }
@@ -109,17 +108,23 @@ function importPills(d) {
 function refreshImport(box, d) {
   box.querySelector(".imp-pills").innerHTML = importPills(d);
   box.querySelector(".imp-cols").innerHTML = importCols(d);
+  box.querySelector("[data-own-deck]").innerHTML = ownButtons(d);
 }
 // Precio debajo de cada foto, solo de las que se alcanzan a ver
 const pickPrices = new IntersectionObserver(es => es.filter(e => e.isIntersecting).forEach(async ({ target }) => {
   pickPrices.unobserve(target);
   try { const p = unitPrice({ price: priceFromDetail(await cardDetail(target.dataset.pick)) }); target.querySelector(".p").textContent = p == null ? t("noPrice") : fmt(p); } catch {}
 }));
+// "Ya las tengo" / "Me faltan" para todas; queda marcado el que se cumple
+const ownButtons = d => `${t("ownQ")} ${[["1", "ownYes", d.cards.every(c => c.have >= c.qty)], ["0", "ownNo", d.cards.every(c => !c.have)]]
+  .map(([v, label, on]) => `<button type="button" class="btn sm ${on ? "on" : ""}" aria-pressed="${on}" data-own="${v}">${t(label)}</button>`).join("")}`;
+// Cada carta es un botón que la pasa al otro lado. Si se tienen solo algunas copias, sale en los dos
+const importRow = (c, own, n) => `<li><button type="button" class="imp-row" data-move="${c.uid}" data-to="${own ? 0 : 1}" title="${esc(t(own ? "moveMiss" : "moveHave"))}">${miniImg(c)}<span>${n} × ${esc(cardLabel(c.name))} ${esc(numLabel(c))}</span>${impPrice(c, n)}<i aria-hidden="true">⇄</i></button></li>`;
 const importCols = d => {
   const got = d.cards.filter(c => c.have > 0), miss = d.cards.filter(c => c.have < c.qty);
   const need = d.cards.reduce((a, c) => a + c.qty, 0), have = d.cards.reduce((a, c) => a + Math.min(c.have, c.qty), 0);
-  return `<div class="got"><h4>${t("gotTitle", { n: have })}</h4><ul>${got.map(c => `<li>${miniImg(c)}${Math.min(c.have, c.qty)} × ${esc(cardLabel(c.name))} ${esc(numLabel(c))}${impPrice(c, Math.min(c.have, c.qty))}</li>`).join("") || `<li>${t("nothingYet")}</li>`}</ul></div>
-        <div class="miss"><h4>${t("missTitle", { n: need - have })}</h4><ul>${miss.map(c => `<li>${miniImg(c)}${c.qty - Math.min(c.have, c.qty)} × ${esc(cardLabel(c.name))} ${esc(numLabel(c))}${impPrice(c, missOf(c))}</li>`).join("") || `<li>${t("nothing")}</li>`}</ul></div>`;
+  return `<div class="got"><h4>${t("gotTitle", { n: have })}</h4><ul>${got.map(c => importRow(c, true, Math.min(c.have, c.qty))).join("") || `<li>${t("nothingYet")}</li>`}</ul></div>
+        <div class="miss"><h4>${t("missTitle", { n: need - have })}</h4><ul>${miss.map(c => importRow(c, false, missOf(c))).join("") || `<li>${t("nothing")}</li>`}</ul></div>`;
 };
 
 // Cuando varias cartas pueden ser la de la lista, se muestran las fotos para elegir
@@ -144,8 +149,19 @@ $("#importPreview").addEventListener("click", e => {
   const own = e.target.closest("[data-own]"); if (!own) return;   // "ya las tengo" / "me faltan", para toda la lista
   const box = own.parentElement, d = pending[+box.dataset.ownDeck];
   d.cards.forEach(c => { c.have = own.dataset.own === "1" ? c.qty : 0; });
-  box.querySelectorAll("[data-own]").forEach(b => b.classList.toggle("on", b === own));
   refreshImport(box.closest(".imp-deck"), d);
+  box.querySelector(`[data-own="${own.dataset.own}"]`).focus();
+});
+$("#importPreview").addEventListener("click", e => {
+  const b = e.target.closest("[data-move]"); if (!b) return;
+  const box = b.closest(".imp-deck"), d = pending[+box.dataset.deckAt], c = d.cards.find(x => x.uid === b.dataset.move), li = b.parentElement;
+  const next = (li.nextElementSibling || li.previousElementSibling)?.firstElementChild, y = (next || b).getBoundingClientRect().top;
+  c.have = b.dataset.to === "1" ? c.qty : 0;
+  refreshImport(box, d);
+  // la carta de junto se queda donde estaba, para seguir tocando sin que la lista se mueva
+  const at = box.querySelector(next ? `[data-move="${next.dataset.move}"][data-to="${b.dataset.to}"]` : `[data-move="${c.uid}"]`);
+  at.focus({ preventScroll: true });
+  $("#importPreview").scrollTop += at.getBoundingClientRect().top - y;
 });
 $("#importPreview").addEventListener("click", async e => {
   const b = e.target.closest("[data-pick]"); if (!b) return;
@@ -183,7 +199,7 @@ function showPreview(loading) {
     // tus mazos: se puede agregar solo si no pasa de 60 cartas; los demás se muestran apagados con el motivo
     const mine = db.decks.filter(x => !isExample(x)).map(x => ({ x, n: x.cards.reduce((a, c) => a + c.qty, 0) }));
     const fits = mine.filter(o => o.n + need <= 60), noFit = mine.filter(o => o.n + need > 60);
-    return `<article class="imp-deck">
+    return `<article class="imp-deck" data-deck-at="${i}">
       <header>
         <b>${esc(d._new?.name?.trim() || d.name)}</b>
         <span class="imp-pills">${importPills(d)}</span>
@@ -199,11 +215,11 @@ function showPreview(loading) {
         <label>${t("impDesc")}<textarea data-new-f="notes" rows="2" placeholder="${esc(t("notesPh"))}">${esc(d._new?.notes ?? d.notes)}</textarea></label>
       </div>` : ""}
       ${d._first ? `<p class="imp-ask">${esc(t(d._first.asName ? "firstName" : "firstCard", { text: d._first.text }))} <button type="button" class="btn sm" data-first="${d._first.asName ? "card" : "name"}">${t(d._first.asName ? "firstToCard" : "firstToName")}</button></p>` : ""}
-      ${d._ask && d.cards.length ? `<div class="imp-ask" data-own-deck="${i}">${t("ownQ")} <button type="button" class="btn sm" data-own="1">${t("ownYes")}</button><button type="button" class="btn sm on" data-own="0">${t("ownNo")}</button></div>` : ""}
+      ${d.cards.length ? `<div class="imp-ask" data-own-deck="${i}">${ownButtons(d)}</div>` : ""}
       ${noFit.length && d.cards.length ? `<p class="hint fit-hint">${esc(t("noFitHint", { names: noFit.map(o => `“${o.x.name}” (${o.n})`).join(", "), b: need }))}</p>` : ""}
       ${issuesHtml(iss)}
       ${importPicks(d, i)}
-      ${d.cards.length ? `<div class="imp-cols">${importCols(d)}</div>` : ""}
+      ${d.cards.length ? `<p class="hint move-hint">${t("moveHint")}</p><div class="imp-cols">${importCols(d)}</div>` : ""}
     </article>`;
   }).join("");
   $("#importPreview").querySelectorAll("[data-pick]").forEach(b => pickPrices.observe(b));

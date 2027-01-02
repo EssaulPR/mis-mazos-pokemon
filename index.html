@@ -9,7 +9,7 @@
 <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icono-180.png">
 <!-- al publicar cambios, sube el número de ?v= para que nadie mezcle archivos nuevos con viejos -->
-<link rel="stylesheet" href="css/styles.css?v=20270114">
+<link rel="stylesheet" href="css/styles.css?v=20270115">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true"></div>
@@ -131,12 +131,17 @@
   </form>
   <div class="exp-body">
     <fieldset class="seg">
+      <legend data-i18n="expFormat">Para qué</legend>
+      <label><input type="radio" name="expFormat" value="page" checked><span data-i18n="expPage">Esta página</span></label>
+      <label><input type="radio" name="expFormat" value="live"><span>Pokémon TCG Live</span></label>
+    </fieldset>
+    <fieldset class="seg" id="expWhatBox">
       <legend data-i18n="expWhat">Qué cartas</legend>
       <label><input type="radio" name="expWhat" value="all" checked><span><span data-i18n="fAll">Todas</span> <small id="expN-all"></small></span></label>
       <label><input type="radio" name="expWhat" value="miss"><span><span data-i18n="fMiss">Me faltan</span> <small id="expN-miss"></small></span></label>
       <label><input type="radio" name="expWhat" value="have"><span><span data-i18n="fOwned">Ya tengo</span> <small id="expN-have"></small></span></label>
     </fieldset>
-    <p class="hint" data-i18n="expHint"></p>
+    <p class="hint" id="expHint" role="status"></p>
     <textarea id="expPreview" rows="11" readonly data-i18n-aria="expPreview" aria-label="Así queda"></textarea>
   </div>
   <div class="dlg-foot">
@@ -221,32 +226,32 @@
 
 <div id="toast" popover="manual" class="toast" role="status" aria-live="polite"></div>
 
-<script src="js/i18n.js?v=20270114"></script>
-<script src="js/ejemplo.js?v=20270114"></script>
-<script src="js/siglas.js?v=20270114"></script>
-<script src="js/captura.js?v=20270114"></script>
+<script src="js/i18n.js?v=20270115"></script>
+<script src="js/ejemplo.js?v=20270115"></script>
+<script src="js/siglas.js?v=20270115"></script>
+<script src="js/captura.js?v=20270115"></script>
 <!-- primero datos/ (no tocan la pantalla), luego pantalla/, y al final arranque.js -->
-<script src="js/datos/base.js?v=20270114"></script>
-<script src="js/datos/idioma.js?v=20270114"></script>
-<script src="js/datos/estado.js?v=20270114"></script>
-<script src="js/datos/tcgdex.js?v=20270114"></script>
-<script src="js/datos/catalogo.js?v=20270114"></script>
-<script src="js/datos/cuentas.js?v=20270114"></script>
-<script src="js/datos/importar-datos.js?v=20270114"></script>
-<script src="js/datos/listas.js?v=20270114"></script>
-<script src="js/datos/buscar-cartas.js?v=20270114"></script>
-<script src="js/pantalla/ventanas.js?v=20270114"></script>
-<script src="js/pantalla/avisos.js?v=20270114"></script>
-<script src="js/pantalla/cabecera.js?v=20270114"></script>
-<script src="js/pantalla/precios.js?v=20270114"></script>
-<script src="js/pantalla/mazo.js?v=20270114"></script>
-<script src="js/pantalla/portada.js?v=20270114"></script>
-<script src="js/pantalla/compras.js?v=20270114"></script>
-<script src="js/pantalla/exportar.js?v=20270114"></script>
-<script src="js/pantalla/buscador.js?v=20270114"></script>
-<script src="js/pantalla/carta.js?v=20270114"></script>
-<script src="js/pantalla/importar.js?v=20270114"></script>
-<script src="js/pantalla/archivo.js?v=20270114"></script>
-<script src="js/arranque.js?v=20270114"></script>
+<script src="js/datos/base.js?v=20270115"></script>
+<script src="js/datos/idioma.js?v=20270115"></script>
+<script src="js/datos/estado.js?v=20270115"></script>
+<script src="js/datos/tcgdex.js?v=20270115"></script>
+<script src="js/datos/catalogo.js?v=20270115"></script>
+<script src="js/datos/cuentas.js?v=20270115"></script>
+<script src="js/datos/importar-datos.js?v=20270115"></script>
+<script src="js/datos/listas.js?v=20270115"></script>
+<script src="js/datos/buscar-cartas.js?v=20270115"></script>
+<script src="js/pantalla/ventanas.js?v=20270115"></script>
+<script src="js/pantalla/avisos.js?v=20270115"></script>
+<script src="js/pantalla/cabecera.js?v=20270115"></script>
+<script src="js/pantalla/precios.js?v=20270115"></script>
+<script src="js/pantalla/mazo.js?v=20270115"></script>
+<script src="js/pantalla/portada.js?v=20270115"></script>
+<script src="js/pantalla/compras.js?v=20270115"></script>
+<script src="js/pantalla/exportar.js?v=20270115"></script>
+<script src="js/pantalla/buscador.js?v=20270115"></script>
+<script src="js/pantalla/carta.js?v=20270115"></script>
+<script src="js/pantalla/importar.js?v=20270115"></script>
+<script src="js/pantalla/archivo.js?v=20270115"></script>
+<script src="js/arranque.js?v=20270115"></script>
 </body>
 </html>

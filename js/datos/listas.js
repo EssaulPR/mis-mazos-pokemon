@@ -24,9 +24,10 @@ const RE_NUM = new RegExp(`^(.+?)[\\s,]+#?(${NUM})$`);
 // Pokémon TCG Live escribe "Basic {L} Energy"
 const ENERGY = { G: "Grass", R: "Fire", W: "Water", L: "Lightning", P: "Psychic", F: "Fighting", D: "Darkness", M: "Metal", Y: "Fairy" };
 
+// El "PH" del final es como Live marca las cartas con brillo
 // "Pecharunt ex 039/064 Shrouded Fable" → nombre, número y expansión. También "Ultra Ball MEG 131", "Mew ex 066" o "Nest Ball (Scarlet & Violet)"
 function splitCard(text) {
-  const [s, ...extra] = text.replace(/\{([GRWLPFDMY])\}/g, (_, k) => ENERGY[k]).split(/\s+·\s+/);
+  const [s, ...extra] = text.replace(/(\s\d{1,3})\s+PH$/, "$1").replace(/\{([GRWLPFDMY])\}/g, (_, k) => ENERGY[k]).split(/\s+·\s+/);
   let name = s, number = "", set = extra.find(x => !/^[✓✗$]/.test(x)) || "", m;
   const clean = x => x.replace(/\b(reverse|holofoil|holo|foil)\b/gi, "").replace(/^[\s,;:()\-–—]+|[\s,;:()\-–—]+$/g, "");
   if ((m = s.match(RE_FULL))) {
@@ -47,12 +48,12 @@ function lineQty(line) {
   let s = line, m, own = null;
   if ((m = s.match(/^(?:ya\s+)?(?:yo\s+)?(?:tengo|i\s+have|i\s+own|have)\s+(.+)$/i))) { own = true; s = m[1]; }
   else if ((m = s.match(/^(?:me\s+faltan?|necesito|quiero|i\s+need|need)\s+(.+)$/i))) { own = false; s = m[1]; }
-  const out = (qty, have, text, weak = false) => ({ qty, have: own ? qty : have ?? 0, text: own != null ? text.replace(/^de\s+/i, "") : text, weak, has: true, saysHave: own != null || have != null });
+  const out = (qty, have, text, weak = false) => ({ qty, have: own ? qty : have ?? 0, text: own != null ? text.replace(/^de\s+/i, "") : text, weak, has: true });
   if ((m = s.match(RE_QTY))) return out(+m[2], m[1] != null ? +m[1] : null, m[3]);
   if ((m = s.match(/^[x×]\s*(\d{1,2})\s+(.+)$/i))) return out(+m[1], null, m[2]);
   if ((m = s.match(/^(.+?)[\s,]+\(?(?:[xX×](\d{1,2})|[x×]\s+(\d{1,2}))\)?$/))) return out(+(m[2] || m[3]), null, m[1]);   // "Charizard X 13" no es cantidad
   if ((m = s.match(/^(\p{L}+)\s+(.+)$/u)) && NUM_WORDS[normKey(m[1])] > 0) return out(NUM_WORDS[normKey(m[1])], null, m[2], true);
-  return own != null ? out(1, null, s, true) : { qty: 1, have: 0, text: s, weak: false, has: false, saysHave: false };
+  return own != null ? out(1, null, s, true) : { qty: 1, have: 0, text: s, weak: false, has: false };
 }
 const RE_TITLE_COUNT = /\s*\((?:\d+\/\d+(?: · [^()]*)?|\d+ \p{L}+)\)$/u;   // lo que Exportar pone junto al nombre: "(33/60 · Faltan 27)"
 const isHeading = s => /^(pok[eé]mon|trainers?|entrenador(es)?|energ(y|ies|[ií]as?)|total)(?=[\s:(]|$).*:\s*\d*$/i.test(s)
@@ -78,7 +79,7 @@ function parseList(text, issues, firstAs) {
     if (!c.name) { issue(issues, "warn", "vBadLine", { i, text: s.slice(0, 60) }); continue; }
     cards.push({ ...c, qty: q.qty, have: q.have, _line: i, _loose: (!q.has || q.weak) && !c.number ? s : null });   // _loose: quizá ni es una carta
   }
-  return { name, cards, asName, anyQty, unsure: unsure ? first : null, saysHave: lines.some(l => lineQty(l.s).saysHave) };
+  return { name, cards, asName, anyQty, unsure: unsure ? first : null };
 }
 
 // La misma carta dos veces: se juntan. Las que aún hay que elegir esperan hasta el final

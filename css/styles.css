@@ -125,7 +125,10 @@ h1{font-size:1.2rem}
 @media (max-width:640px){.imp-cols{grid-template-columns:1fr}}
 .imp-cols h4{margin:0 0 4px;font-size:.85rem}
 .imp-cols ul{margin:0;padding:0;list-style:none;font-size:.83rem;display:flex;flex-direction:column;gap:4px}
-.imp-cols li{display:flex;align-items:center;gap:8px}
+.imp-row{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:3px 8px 3px 4px;border:1px solid transparent;border-radius:8px;background:none;text-align:left;cursor:pointer}
+.imp-row:hover{border-color:var(--line);background:var(--panel)}
+.imp-row i{font-style:normal;color:var(--muted)}
+.move-hint{margin:0 0 8px}
 .tiny{width:26px;height:36px;border-radius:3px;object-fit:cover;background:var(--line);flex:none;display:inline-block}
 .imp-cols .miss h4{color:var(--bad)}.imp-cols .got h4{color:var(--ok)}
 .pill{font-size:.75rem;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:2px 8px;color:var(--muted)}
@@ -273,6 +276,7 @@ h1{font-size:1.2rem}
 .exp-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
 .exp-body .hint{margin:0}
 .seg{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.seg[hidden]{display:none}
 .seg legend{padding:0;margin-bottom:6px;font-size:.8rem;font-weight:600;color:var(--muted)}
 .seg label{position:relative;cursor:pointer}
 .seg input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
