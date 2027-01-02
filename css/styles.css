@@ -363,3 +363,6 @@ h1{font-size:1.2rem}
 .results .year{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;margin:8px 0 0;padding-bottom:4px;border-bottom:2px solid var(--accent);font-size:1.05rem}
 .results .year:first-child{margin-top:0}
 .results .year small{font-size:.78rem;font-weight:400;color:var(--muted)}
+.alerts{max-width:1240px;margin:0 auto;padding:0 16px}
+.alert{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0;padding:10px 14px;border:2px solid var(--bad);border-radius:var(--r);background:var(--panel);font-size:.9rem}
+.alert span{flex:1;min-width:220px}

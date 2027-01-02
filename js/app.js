@@ -3,13 +3,13 @@
  * Tipo de cambio: open.er-api.com. Todo se guarda en el navegador (localStorage) y opcionalmente en un archivo .json.
  * Los textos están en js/i18n.js (español e inglés).
  */
-(() => {
 "use strict";
 
 const API = "https://api.tcgdex.net/v2/en";
 const API_ES = "https://api.tcgdex.net/v2/es";   // las mismas cartas con el nombre en español
 const RATE_URL = "https://open.er-api.com/v6/latest/USD";
 const KEY = "mis-mazos-v1";
+const BROKEN_KEY = KEY + "-danado";   // copia de lo guardado cuando no se pudo leer
 const RATE_KEY = "mis-mazos-rates";
 const VERSION = document.currentScript?.src.split("?")[1] || "";   // la ?v= de index.html, para que los .json se renueven junto con el código
 const SETS_KEY = "mis-mazos-sets-2";
@@ -19,9 +19,16 @@ const RATE_MAX_AGE = 12 * 3600e3;
 const DECK_SIZE = 60;
 const CAT_ORDER = ["pokemon", "trainer", "energy"];
 
+// localStorage puede estar lleno o bloqueado: nunca truena, y set avisa con false si no guardó
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { console.warn("store", k, e); return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+
 /* ---------- idioma ---------- */
 const LANGS = window.I18N;
-let lang = localStorage.getItem(LANG_KEY) || "es";   // español por defecto; cada quien lo cambia con ES / EN
+let lang = store.get(LANG_KEY) || "es";   // español por defecto; cada quien lo cambia con ES / EN
 if (!LANGS[lang]) lang = "es";
 function t(key, vars) {
   let s = LANGS[lang][key] ?? LANGS.es[key] ?? key;
@@ -47,9 +54,9 @@ function applyStatic() {
 function setLang(l) {
   if (!LANGS[l] || l === lang) return;
   lang = l;
-  localStorage.setItem(LANG_KEY, l);
+  store.set(LANG_KEY, l);
   translateExamples(); save();
-  applyStatic(); showRate(); showSaveState(); render();
+  applyStatic(); showRate(); showSaveState(); showAlerts(); render();
 }
 
 /* ---------- utilidades ---------- */
@@ -93,16 +100,108 @@ async function pool(items, n, fn) {
 let db = { app: "mis-mazos-pokemon", version: 1, decks: [] };
 let ui = { current: null, view: "deck", filter: "all", open: new Set() };
 
-function load() {
+// Deja cada dato con el tipo que la página espera. Se usa con lo guardado, lo importado y lo que viene de un archivo:
+// un id que no es texto o un precio raro no deben trabar la página. Lo que ya está bien queda igual
+const text = v => v == null || typeof v === "object" ? "" : String(v);
+const numOr = (v, d) => (v === "" || v == null || typeof v === "object" || !Number.isFinite(+v) ? d : +v);
+function cleanPrice(p) {
+  if (!p || typeof p !== "object") return undefined;
+  const usd = numOr(p.usd, null), eur = numOr(p.eur, null), out = {};
+  if (usd == null && eur == null) return { none: true, fetched: numOr(p.fetched, 0) };
+  if (usd != null) out.usd = usd; else out.eur = eur;
+  for (const k of ["src", "variant", "date"]) if (typeof p[k] === "string") out[k] = p[k];
+  if (Array.isArray(p.variants)) out.variants = p.variants.filter(v => typeof v === "string");
+  out.fetched = numOr(p.fetched, 0);
+  return out;
+}
+function cleanCard(c) {
+  if (!c || typeof c !== "object" || Array.isArray(c)) return null;
+  c.uid = /^\w+$/.test(text(c.uid)) ? String(c.uid) : uid();
+  c.id = typeof c.id === "string" && c.id ? c.id : null;   // sin id se trata como una carta a mano
+  for (const k of ["name", "set", "number", "note"]) c[k] = text(c[k]);
+  c.setTotal = numOr(c.setTotal, null);
+  if (!CAT_ORDER.includes(c.category)) c.category = "pokemon";
+  c.basicEnergy = !!c.basicEnergy;
+  c.qty = clamp(Math.round(numOr(c.qty, 1)), 1, 60);
+  c.have = clamp(Math.round(numOr(c.have, 0)), 0, 60);
+  c.image = typeof c.image === "string" && c.image ? c.image : null;
+  const price = cleanPrice(c.price); if (price) c.price = price; else delete c.price;
+  const mp = numOr(c.manualPrice, null); if (mp == null || mp < 0) delete c.manualPrice; else c.manualPrice = mp;
+  return c;
+}
+function cleanDeck(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+  d.name = text(d.name).trim() || t("importedName");
+  d.id = text(d.id) || slug(d.name) + "-" + uid().slice(0, 4);
+  d.notes = text(d.notes);
+  const seen = new Set();
+  d.cards = (Array.isArray(d.cards) ? d.cards : []).map(cleanCard).filter(Boolean);
+  for (const c of d.cards) { if (seen.has(c.uid)) c.uid = uid(); seen.add(c.uid); }
+  return d;
+}
+// Lee el texto guardado; null si no son mazos
+function parseDb(raw) {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const d = JSON.parse(raw);
-      if (d && Array.isArray(d.decks)) { db = d; ui.current = d.current || d.decks[0]?.id || null; return; }
-    }
-  } catch (e) { console.warn(e); }
+    const d = JSON.parse(raw);
+    if (!d || !Array.isArray(d.decks)) return null;
+    const seen = new Set();
+    d.decks = d.decks.map(cleanDeck).filter(Boolean);
+    for (const x of d.decks) { if (seen.has(x.id)) x.id += "-" + uid().slice(0, 4); seen.add(x.id); }
+    return d;
+  } catch (e) { console.warn(e); return null; }
+}
+
+// Lo último que esta pestaña leyó o guardó: raw = el texto tal cual; base = los mazos en ese momento. Sirve para notar los cambios de otra pestaña
+let synced = { raw: null, base: null };
+function load() {
+  const raw = store.get(KEY);
+  const d = raw ? parseDb(raw) : null;
+  synced = { raw, base: d && JSON.stringify(d) };
+  if (d) { db = d; ui.current = d.decks.some(x => x.id === d.current) ? d.current : d.decks[0]?.id || null; return; }
+  if (raw) {   // hay algo guardado que no se entiende: se aparta una copia antes de escribir encima
+    const old = store.get(BROKEN_KEY);
+    if (old !== raw && !store.set(old ? `${BROKEN_KEY}-${Date.now()}` : BROKEN_KEY, raw)) { unsaved = raw; return; }
+  }
   loadExample(); // primera vez: carga el mazo de ejemplo
 }
+
+/* Dos pestañas abiertas: cada una tiene su copia de los mazos. Antes de guardar se juntan los cambios de las dos, comparando con lo último
+ * que tenían en común (base). Se conservan los mismos objetos, para que una ventana abierta siga apuntando a su carta. */
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const LISTS = { decks: "id", cards: "uid" };
+function mergeChanges(base, mine, theirs) {
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+    if (LISTS[k]) mine[k] = mergeList(base?.[k] || [], mine[k] || [], theirs[k] || [], LISTS[k]);
+    else if (same(mine[k], base?.[k])) { if (k in theirs) mine[k] = theirs[k]; else delete mine[k]; }   // aquí no cambió: vale lo de la otra
+  }
+  return mine;
+}
+function mergeList(base, mine, theirs, key) {
+  const by = l => new Map(l.map(x => [x[key], x])), B = by(base), M = by(mine), T = by(theirs);
+  return [
+    ...theirs.filter(x => M.has(x[key]) || !B.has(x[key])).map(x => M.has(x[key]) ? mergeChanges(B.get(x[key]), M.get(x[key]), x) : x),
+    ...mine.filter(x => !T.has(x[key]) && !B.has(x[key])),   // lo que se borró en cualquiera de las dos, se queda borrado
+  ];
+}
+// Trae lo que otra pestaña haya guardado. Devuelve true si hubo cambios
+function pull() {
+  const raw = store.get(KEY);
+  if (raw == null || raw === synced.raw) return false;
+  const theirs = parseDb(raw);
+  if (!theirs) return false;
+  const base = JSON.stringify(theirs);
+  mergeChanges(JSON.parse(synced.base || "null"), db, theirs);
+  synced = { raw, base };
+  if (ui.current && !db.decks.some(d => d.id === ui.current)) {   // borraron el mazo que se estaba viendo
+    search.swap = null;
+    document.querySelectorAll("dialog[open]").forEach(x => x.close());
+    ui.current = null;
+  }
+  ui.current ||= db.decks[0]?.id || null;
+  return true;
+}
+function syncTabs() { if (pull()) { renderAuto(); showSaveState(); } }
+
 // El mazo de ejemplo no cuenta como propio, mientras conserve su nombre
 const isExample = d => /^desfile-de-pikachu(-|$)/.test(d.id) && Object.values(LANGS).some(l => l.exName === d.name);
 function translateExamples() {
@@ -124,10 +223,13 @@ function loadExample() {
   save();
 }
 
-let fileTimer;
+let fileTimer, unsaved = null;   // unsaved: lo que no se pudo guardar; mientras tanto se muestra un aviso
 function save() {
+  if (pull()) renderAuto();
   db.current = ui.current;
-  localStorage.setItem(KEY, JSON.stringify(db));
+  const raw = JSON.stringify(db);
+  if (store.set(KEY, raw)) { synced = { raw, base: raw }; unsaved = null; } else unsaved = raw;
+  showAlerts();
   clearTimeout(fileTimer);
   fileTimer = setTimeout(writeLinkedFile, 700);
   showSaveState();
@@ -138,7 +240,7 @@ const touch = d => { d.updatedAt = new Date().toISOString(); };
 
 /* ---------- tipo de cambio ---------- */
 let rates = null;
-try { rates = JSON.parse(localStorage.getItem(RATE_KEY) || "null"); } catch {}
+try { rates = JSON.parse(store.get(RATE_KEY) || "null"); } catch {}
 
 async function loadRates(force) {
   if (!force && rates && Date.now() - rates.fetched < RATE_MAX_AGE) return showRate();
@@ -146,7 +248,7 @@ async function loadRates(force) {
     const d = await getJSON(RATE_URL);
     if (d.result === "success" && d.rates?.MXN) {
       rates = { MXN: d.rates.MXN, EUR: d.rates.EUR, date: d.time_last_update_utc, fetched: Date.now() };
-      localStorage.setItem(RATE_KEY, JSON.stringify(rates));
+      store.set(RATE_KEY, JSON.stringify(rates));
     }
   } catch (e) { console.warn("rates", e); }
   showRate();
@@ -216,7 +318,7 @@ async function refreshPrices(force) {
   refreshing = false;
   $("#btnPrices").disabled = false;
   save();
-  render();
+  renderAuto();
   const ok = fail < ids.length;
   Captura.end(ok, t(ok ? "caught" : "fled"));
   toast(!ok ? t("pricesAllFail") : fail ? t("pricesFail", { f: fail }) : t("pricesDone", { n: ids.length }));
@@ -226,7 +328,7 @@ async function refreshPrices(force) {
 let sets = null;
 async function loadSets() {
   try {
-    const c = JSON.parse(localStorage.getItem(SETS_KEY) || "null");
+    const c = JSON.parse(store.get(SETS_KEY) || "null");
     if (c && Date.now() - c.fetched < 7 * 86400e3) { sets = c; return; }
   } catch {}
   try {
@@ -236,7 +338,7 @@ async function loadSets() {
     const map = {};
     list.forEach((s, i) => { map[s.id] = { name: s.name, total: s.cardCount?.official, count: s.cardCount?.total, order: i, pocket: skip.has(s.id), es: inEs[s.id] !== s.name ? inEs[s.id] : undefined, symbol: s.symbol }; });
     sets = { fetched: Date.now(), map };
-    localStorage.setItem(SETS_KEY, JSON.stringify(sets));
+    store.set(SETS_KEY, JSON.stringify(sets));
   } catch (e) { console.warn("sets", e); sets = { fetched: 0, map: {} }; }
 }
 const setIdOf = id => id.slice(0, id.lastIndexOf("-"));
@@ -500,6 +602,14 @@ function render() {
   renderSide();
   ui.view === "shop" ? renderShop() : renderDeck();
 }
+// Para lo que se repinta solo (precios, otra pestaña): si se está escribiendo en el mazo, espera a que termine
+let renderLater = false;
+const typing = () => $("#main").contains(document.activeElement) && document.activeElement.matches("input, textarea, select");
+function renderAuto() {
+  if (typing()) { renderLater = true; return; }
+  renderLater = false; render(); markInDeck();
+}
+$("#main").addEventListener("focusout", () => { if (renderLater) setTimeout(() => { if (renderLater) renderAuto(); }, 400); });   // la espera deja terminar el clic que quitó el foco
 
 /* ---------- textos para copiar ---------- */
 function deckText(d) {
@@ -531,6 +641,21 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast(t("copied")); }
   catch { ask({ title: t("copyTitle"), input: text, buttons: [{ label: t("close"), value: null, cls: "primary" }] }); }
 }
+
+/* ---------- avisos fijos: no se pudo guardar, o lo guardado estaba dañado ---------- */
+const brokenCopies = () => { try { return Object.keys(localStorage).filter(k => k.startsWith(BROKEN_KEY)); } catch { return []; } };
+function showAlerts() {
+  const row = (msg, buttons) => `<p class="alert"><span>⚠ ${esc(msg)}</span>${buttons.map(([act, label]) => `<button type="button" class="btn sm" data-alert="${act}">${esc(label)}</button>`).join("")}</p>`;
+  $("#alerts").innerHTML = (unsaved ? row(t("notSaved"), [["copy", t("btnExport")], ["retry", t("retry")]]) : "")
+    + (brokenCopies().length ? row(t("brokenData"), [["broken", t("brokenGet")], ["forget", t("brokenForget")]]) : "");
+}
+$("#alerts").addEventListener("click", async e => {
+  const act = e.target.closest("[data-alert]")?.dataset.alert;
+  if (act === "copy") $("#btnExport").click();
+  if (act === "retry") { save(); toast(t(unsaved ? "failed" : "savedNow")); }
+  if (act === "broken") brokenCopies().forEach((k, i) => download(`mis-mazos-recuperar${i ? "-" + (i + 1) : ""}.txt`, store.get(k)));
+  if (act === "forget" && await askConfirm(t("brokenForget"), t("brokenForgetQ"), t("yes"), true)) { brokenCopies().forEach(store.del); showAlerts(); }
+});
 
 /* ---------- ventanas propias (confirm/prompt del navegador pueden estar bloqueados) ---------- */
 function ask({ title, text = "", input = null, buttons }) {
@@ -683,8 +808,17 @@ $("#main").addEventListener("change", e => {
   if (e.target.id === "valueDeck") { ui.valueDeck = e.target.value; return renderShop(); }
   const d = deck(); if (!d) return;
   if (e.target.id === "deckName") { d.name = e.target.value.trim() || d.name; touch(d); save(); renderSide(); }
-  if (e.target.id === "deckNotes") { d.notes = e.target.value; touch(d); save(); }
+  if (e.target.id === "deckNotes") { d.notes = e.target.value; flushNotes(d); }
 });
+// Las notas se guardan también mientras se escriben
+let notesT = 0, notesDeck = null;
+function flushNotes(d = notesDeck) { clearTimeout(notesT); notesT = 0; notesDeck = null; if (d) { touch(d); save(); } }
+$("#main").addEventListener("input", e => {
+  const d = deck(); if (!d || e.target.id !== "deckNotes") return;
+  d.notes = e.target.value; notesDeck = d;
+  clearTimeout(notesT); notesT = setTimeout(flushNotes, 500);
+});
+window.addEventListener("pagehide", () => { if (notesT) flushNotes(); });
 $("#dlgZoom").addEventListener("click", e => { if (e.target.id === "dlgZoom" || e.target.tagName === "IMG") $("#dlgZoom").close(); });
 
 /* ---------- buscador de cartas ---------- */
@@ -1012,7 +1146,7 @@ function openCard(c, isNew = false, { version = null, draft = null } = {}) {
   f.category.value = c.category; f.note.value = c.note || "";
   f.manualPrice.value = c.manualPrice ?? "";
   const vs = c.price?.variants || [];
-  f.variant.innerHTML = vs.length ? vs.map(v => `<option value="${v}" ${v === c.price.variant ? "selected" : ""}>${esc(variantName(v))}</option>`).join("") : `<option value="">—</option>`;
+  f.variant.innerHTML = vs.length ? vs.map(v => `<option value="${esc(v)}" ${v === c.price.variant ? "selected" : ""}>${esc(variantName(v))}</option>`).join("") : `<option value="">—</option>`;
   f.variant.disabled = vs.length < 2;
   $("#cardBigImg").innerHTML = c.image ? `<img src="${esc(c.image)}/high.webp" alt="">` : t("noPhoto");
   const p = c.price;
@@ -1186,7 +1320,7 @@ function normalizeCard(c, idx, issues) {
   if (price != null && (isNaN(+price) || +price < 0)) { issue(issues, "warn", "vBadPrice", { where: w, v: price }); price = null; }
 
   const num = String(pick(c, ...K.number) ?? "");   // "039/064": el total ayuda a saber de qué expansión es
-  return {
+  return cleanCard({
     uid: uid(), id: c.id ?? null, name,
     set: String(pick(c, ...K.set) ?? ""),
     number: num.replace(/\/.*$/, "").replace(/^#/, "").trim(),
@@ -1196,7 +1330,7 @@ function normalizeCard(c, idx, issues) {
     ...(price != null ? { manualPrice: +price } : {}),
     ...(c.price && typeof c.price === "object" ? { price: c.price } : {}),
     _w: w, _line: c._line, _loose: c._loose, _total: +(num.match(/\/\s*(\d+)\s*$/)?.[1] ?? 0) || null,
-  };
+  });
 }
 
 function noCardsIssue(obj, issues) {
@@ -1205,7 +1339,7 @@ function noCardsIssue(obj, issues) {
   else issue(issues, "error", "vNoCards", { keys: Object.keys(obj).join(", ") || "—" });
 }
 
-function normalizeDeck(d, fallbackName, issues) {
+function normalizeDeck(d, fallbackName, issues = []) {
   if (!d || typeof d !== "object" || Array.isArray(d)) { issue(issues, "error", "vDeckNotObj"); return null; }
   unknownKeys(d, DECK_KEYS, t("vDeck"), issues);
   let name = String(pick(d, ...K.deckName) ?? "").trim();
@@ -1217,8 +1351,8 @@ function normalizeDeck(d, fallbackName, issues) {
   else if (!raw.length) issue(issues, "error", "vEmpty");
   else list = raw;
   const cards = list.map((c, i) => normalizeCard(c, i, issues)).filter(Boolean);
-  return { id: d.id || slug(name) + "-" + uid().slice(0, 4), name, notes: String(pick(d, ...K.deckNotes) ?? ""),
-    createdAt: d.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString(), cards };
+  return { id: text(d.id) || slug(name) + "-" + uid().slice(0, 4), name, notes: String(pick(d, ...K.deckNotes) ?? ""),
+    createdAt: text(d.createdAt) || new Date().toISOString(), updatedAt: new Date().toISOString(), cards };
 }
 
 // Saca la lista de mazos de lo que venga en el JSON
@@ -1758,11 +1892,13 @@ $("#btnFile").onclick = async () => {
       const text = await (await h.getFile()).text();
       const data = JSON.parse(text);
       if (!Array.isArray(data.decks)) throw new Error(t("noDecksFile"));
-      if (!await askConfirm(t("loadQ", { name: h.name }), t("loadText", { n: data.decks.length }), t("load"))) return;
+      const decks = data.decks.map(d => normalizeDeck(d)).filter(Boolean);   // primero se lee todo; el archivo se liga solo si salió bien
+      if (data.decks.length && !decks.length) throw new Error(t("noDecksFile"));
+      if (!await askConfirm(t("loadQ", { name: h.name }), t("loadText", { n: decks.length }), t("load"))) return;
+      db.decks = parseDb(JSON.stringify({ decks })).decks; ui.current = db.decks[0]?.id || null; ui.view = "deck";
       fileHandle = h;
       fileOk = (await h.requestPermission({ mode: "readwrite" })) === "granted";
       await idb("readwrite", st => st.put(h, "file"));
-      db.decks = data.decks.map(d => normalizeDeck(d)); ui.current = db.decks[0]?.id || null; ui.view = "deck";
       save(); render(); refreshPrices(false);
       toast(t("loadedFrom", { name: h.name }));
     } else if (choice === "3" && fileHandle) {
@@ -1779,8 +1915,11 @@ load();
 render();
 showRate();
 const setsReady = loadSets();
-setsReady.then(() => { if (!document.activeElement?.matches("input, textarea")) render(); });   // ya con símbolo y siglas de cada expansión
+setsReady.then(renderAuto);   // ya con símbolo y siglas de cada expansión
 showSaveState();
 restoreHandle();
-loadRates().then(() => { render(); refreshPrices(false); });
-})();
+loadRates().then(() => { renderAuto(); refreshPrices(false); });
+showAlerts();
+window.addEventListener("storage", e => { if (e.key === KEY) syncTabs(); });
+window.addEventListener("pageshow", syncTabs);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) syncTabs(); });   // en celular las pestañas se congelan y no se enteran antes

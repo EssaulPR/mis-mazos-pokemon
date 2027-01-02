@@ -1,0 +1,44 @@
+// Leer listas, exportarlas y hacer cuentas
+import test from "node:test";
+import assert from "node:assert/strict";
+import { abrir, leer } from "./cargar.mjs";
+
+const p = abrir();
+p.usar(`sets = { fetched: 0, map: { sv08: { name: "Surging Sparks", total: 191 }, "sv06.5": { name: "Shrouded Fable", total: 64 }, me01: { name: "Mega Evolution", total: 132 } } }`);
+const leerLista = t => p.plano(`parseList(${JSON.stringify(t)}, [])`);
+const una = linea => { const c = leerLista("Mi mazo\n" + linea + "\n1 Pichu 001/191").cards[0]; return [c.qty, c.have, c.name, c.number, c.set]; };
+
+for (const [linea, esperado] of [
+  ["2 Mew ex 066/128", [2, 0, "Mew ex", "066/128", ""]],
+  ["1/2 Mew ex 066/128", [2, 1, "Mew ex", "066/128", ""]],
+  ["Mew ex x2", [2, 0, "Mew ex", "", ""]],
+  ["dos pikachu", [2, 0, "pikachu", "", ""]],
+  ["tengo 3 eevee", [3, 3, "eevee", "", ""]],
+  ["me faltan 2 Nido Ball", [2, 0, "Nido Ball", "", ""]],
+  ["4 Ultra Ball MEG 131", [4, 0, "Ultra Ball", "131", "MEG"]],
+  ["1 Pecharunt ex 039/064 Shrouded Fable", [1, 0, "Pecharunt ex", "039/064", "Shrouded Fable"]],
+  ["5 Basic {L} Energy", [5, 0, "Basic Lightning Energy", "", ""]],
+  ["Charizard X 13", [1, 0, "Charizard X", "13", ""]],
+]) test(`lee "${linea}"`, () => assert.deepEqual(una(linea), esperado));
+
+test("exportar e importar deja las mismas cartas", () => {
+  const raw = JSON.parse(leer("js/cartas.json")), cartas = [];
+  for (const [total, , cs] of Object.values(raw.sets)) for (const [num, n, k] of cs.slice(0, 1)) if (/^\d+$/.test(num) && total) cartas.push({ name: raw.names[n], number: num, setTotal: total, category: k[0] === "p" ? "pokemon" : "trainer" });
+  assert.ok(cartas.length > 100);
+  const d = { name: "Prueba", cards: cartas.map((c, i) => ({ ...c, uid: "u" + i, id: null, set: "", qty: i % 4 + 1, have: i % 2 })) };
+  const vuelta = leerLista(p.usar(`exportDeckText(${JSON.stringify(d)}, "all")`));
+  assert.equal(vuelta.name, "Prueba");
+  const clave = c => `${c.qty} ${c.have} ${c.name} ${parseInt(c.number, 10)}`;
+  assert.deepEqual(vuelta.cards.map(clave).sort(), d.cards.map(clave).sort());
+});
+
+test("cuentas: sin precio, a mano, dólares, euros y más de las necesarias", () => {
+  p.usar("rates = { MXN: 20, EUR: 0.8, fetched: Date.now() }");
+  const s = p.plano(`deckStats({ cards: [{ qty: 2, have: 0, price: { usd: 1 } }, { qty: 1, have: 5, price: { eur: 0.8 } }, { qty: 1, have: 0, manualPrice: 7 }, { qty: 3, have: 1 }] })`);
+  assert.deepEqual([s.need, s.have, s.miss, s.miss$, s.all$, s.noPrice], [7, 2, 5, 47, 67, 2]);
+});
+
+test("JSON con errores comunes", () => {
+  assert.equal(p.plano(`parseJsonFriendly('{mazo: "X", "cartas": [{"nombre":"Mew"},]}')`).data.mazo, "X");
+  assert.ok(p.plano(`parseJsonFriendly('{"mazo": "X", "cartas": [')`).error);
+});
