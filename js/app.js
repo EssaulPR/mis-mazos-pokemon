@@ -689,19 +689,27 @@ $("#dlgZoom").addEventListener("click", e => { if (e.target.id === "dlgZoom" || 
 
 /* ---------- buscador de cartas ---------- */
 const PAGE = 50;
-const NO_FILTERS = { kind: "", type: "", set: "" };
+const NO_FILTERS = { kind: "", type: "", stage: "", special: "", set: "" };
 let search = { list: [], page: 1, swap: null, f: { ...NO_FILTERS } };
 
 // Catálogo para ver y filtrar todas las cartas: js/cartas.json, más las expansiones que hayan salido después (esas se piden a TCGdex)
 const KINDS = { pokemon: "p", item: "ix", supporter: "s", stadium: "d", tool: "t", energy: "be" };   // letras que usa cartas.json
 const KIND_QUERY = { i: "trainerType=Item", t: "trainerType=Tool", s: "trainerType=Supporter", d: "trainerType=Stadium", x: "category=Trainer", b: "energyType=Normal", e: "category=Energy" };
 const TYPES = { G: "Grass", R: "Fire", W: "Water", L: "Lightning", P: "Psychic", F: "Fighting", D: "Darkness", M: "Metal", Y: "Fairy", N: "Dragon", C: "Colorless" };
+const STAGES = ["0", "1", "2"];   // Básico, Fase 1 y Fase 2; en cartas.json van junto al tipo: "pL0"
+// Clases especiales de Pokémon: se reconocen por el nombre. "rare" son antiguas que no tienen botón, solo para no contarlas como normales
+const SPECIALS = {
+  ex: /[ -]ex( δ)?$/, mega: /^Mega .* ex$|^(M|Mega) .*[ -]EX$/, v: / V$/, vmax: / VMAX$/, vstar: / VSTAR$/, gx: /[ -]GX$/, oldex: /[ -]EX$/, radiant: /^Radiant /,
+  rare: /V-UNION| BREAK$| LV\.X$| LEGEND$| Star$|[◇★☆]/,
+};
+const isSpecial = (name, k) => k === "normal" ? !Object.values(SPECIALS).some(r => r.test(name)) : SPECIALS[k].test(name);
 let catalogReady, catalog = null;   // catalog: { list, ids, kind: Map(carta → letra y tipos), date: Map(expansión → fecha de salida) }
 async function fetchSet(id) {
   const q = x => getJSON(`${API}/cards?set.id=eq:${encodeURIComponent(id)}${x ? "&" + x : ""}`);
   const [list, info] = await Promise.all([q(""), getJSON(`${API}/sets/${encodeURIComponent(id)}`).catch(() => ({}))]), kind = new Map();
   if (!list.length) return null;
-  const jobs = [...Object.entries(KIND_QUERY), ...Object.entries(TYPES).map(([k, v]) => ["p" + k, `category=Pokemon&types=${v}`])], got = [];
+  const jobs = [...Object.entries(KIND_QUERY), ...Object.entries(TYPES).map(([k, v]) => ["p" + k, `category=Pokemon&types=${v}`]),
+    ...[["p0", "Basic"], ["p0", "Baby"], ["p1", "Stage1"], ["p2", "Stage2"]].map(([k, v]) => [k, `category=Pokemon&stage=eq:${v}`])], got = [];
   await pool(jobs, 4, async ([, x], i) => { got[i] = await q(x); });
   jobs.forEach(([k], i) => got[i].forEach(c => {
     const old = kind.get(c.id);
@@ -740,9 +748,11 @@ function loadCatalog() {
 }
 const energyType = name => energyName(name).replace(" Energy", "");
 function passes(c) {
-  const { kind, type, set } = search.f, k = catalog?.kind.get(c.id) || "";
+  const { kind, type, stage, special, set } = search.f, k = catalog?.kind.get(c.id) || "";
   if (set.startsWith("y:") ? yearOf(setIdOf(c.id)) !== set.slice(2) : set && setIdOf(c.id) !== set) return false;   // "y:2025" = todo ese año
   if (kind && !(k && KINDS[kind].includes(k[0]))) return false;
+  if (stage && !k.includes(stage)) return false;
+  if (special && !isSpecial(c.name, special)) return false;
   if (!type) return true;
   if (kind === "pokemon") return k.slice(1).includes(type);
   return type === "special" ? k === "e" : k === "b" && energyType(c.name) === TYPES[type];
@@ -753,19 +763,26 @@ function showFilters() {
   // se cambia el contenido sin perder lo que se había recorrido de lado
   const fill = (el, html) => { const x = el.scrollLeft; el.innerHTML = html; el.scrollLeft = x; };
   $("#kindChips").hidden = $("#typeChips").hidden = $("#setFilter").parentElement.hidden = !catalog;
-  if (!catalog) return;
+  if (!catalog) { $("#stageChips").hidden = $("#specialChips").hidden = true; return; }
   fill($("#kindChips"), chip("kind", "", !f.kind, t("fAll")) + Object.keys(KINDS).map(k => chip("kind", k, f.kind === k, t("kind." + k))).join(""));
   $("#typeChips").hidden = !types.length;
   fill($("#typeChips"), `<span>${t("typeLabel")}</span>` + chip("type", "", !f.type, t("fAll")) + types.map(k => chip("type", k, f.type === k, k === "special" ? t("special") : t("en." + TYPES[k]))).join(""));
+  const isPk = f.kind === "pokemon", row = (id, attr, label, keys, name) => {
+    $(id).hidden = !isPk;
+    fill($(id), isPk ? `<span>${t(label)}</span>` + chip(attr, "", !f[attr], t("fAll")) + keys.map(k => chip(attr, k, f[attr] === k, t(name + k))).join("") : "");
+  };
+  row("#stageChips", "stage", "stageLabel", STAGES, "stage.");
+  row("#specialChips", "special", "specialLabel", ["normal", ...Object.keys(SPECIALS).filter(k => k !== "rare")], "sp.");
+  $("#filterHelp").textContent = [f.stage && t("stageHelp." + f.stage), f.special && t("spHelp." + f.special)].filter(Boolean).join(" ");
   const opt = (v, label) => `<option value="${esc(v)}" ${v === f.set ? "selected" : ""}>${esc(label)}</option>`;
   const years = [...new Set(catalog.ids.map(yearOf))];
   $("#setFilter").innerHTML = opt("", t("allSets")) + years.map(y => `<optgroup label="${esc(y || t("noYear"))}">${y ? opt("y:" + y, t("allYear", { y })) : ""}${
     catalog.ids.filter(id => yearOf(id) === y).map(id => opt(id, [setLabel(sets?.map[id]) || id, setCode(id)].filter(Boolean).join(" · "))).join("")}</optgroup>`).join("");
-  $("#clearFilters").hidden = !(f.kind || f.type || f.set);
+  $("#clearFilters").hidden = !Object.values(f).some(Boolean);
 }
 function setFilter(change) {
   Object.assign(search.f, change);
-  if ("kind" in change) search.f.type = "";
+  if ("kind" in change) search.f.type = search.f.stage = search.f.special = "";
   showFilters(); runSearch();
 }
 
@@ -944,6 +961,8 @@ $("#searchPager").addEventListener("click", e => { const b = e.target.closest("[
 $("#searchPager").addEventListener("change", e => showPage(parseInt(e.target.value, 10) || search.page));
 $("#kindChips").addEventListener("click", e => { const b = e.target.closest("[data-kind]"); if (b) setFilter({ kind: b.dataset.kind }); });
 $("#typeChips").addEventListener("click", e => { const b = e.target.closest("[data-type]"); if (b) setFilter({ type: b.dataset.type }); });
+$("#stageChips").addEventListener("click", e => { const b = e.target.closest("[data-stage]"); if (b) setFilter({ stage: b.dataset.stage }); });
+$("#specialChips").addEventListener("click", e => { const b = e.target.closest("[data-special]"); if (b) setFilter({ special: b.dataset.special }); });
 $("#setFilter").addEventListener("change", e => setFilter({ set: e.target.value }));
 $("#clearFilters").onclick = () => setFilter({ ...NO_FILTERS });
 $("#searchInput").addEventListener("input", e => { if (!e.target.value && search.list.length !== catalog?.list.length) runSearch(); });   // al borrar lo escrito vuelven todas
