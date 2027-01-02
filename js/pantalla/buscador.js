@@ -158,7 +158,7 @@ $("#specialChips").addEventListener("click", e => { const b = e.target.closest("
 $("#setFilter").addEventListener("change", e => setFilter({ set: e.target.value }));
 $("#markFilter").addEventListener("focus", e => e.target.select());
 $("#markFilter").addEventListener("input", e => {   // una sola letra, sin números ni signos; si se escribe otra, cambia
-  const m = e.target.value.replace(/[^a-z]/gi, "").slice(-1).toUpperCase();
+  const typed = e.target.value.replace(/[^a-z]/gi, "").toUpperCase(), m = (typed.replace(search.f.mark, "") || typed).slice(-1);   // la nueva, aunque se escriba antes de la que había
   e.target.value = m;
   if (m !== search.f.mark) setFilter({ mark: m });
 });

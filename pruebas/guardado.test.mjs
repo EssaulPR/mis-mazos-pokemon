@@ -95,3 +95,25 @@ test("importar: id numérico y precio raro quedan limpios", () => {
 test("abrir un archivo con un mazo vacío no truena", () => {
   assert.equal(abrir().usar(`normalizeDeck({ name: "Vacío", cards: [], raro: 1 }).name`), "Vacío");
 });
+
+test("imagen del mazo: se guarda, se importa, y sin elegir ninguna no se agrega nada", () => {
+  const foto = "https://assets.tcgdex.net/en/sv/sv01/001", otra = "https://assets.tcgdex.net/en/sv/sv01/002";
+  const a = mazo("a", { ...carta("x", "Riolu"), image: foto }, { ...carta("y", "Mega Lucario ex"), image: otra }), b = { ...mazo("b"), cover: foto }, c = { ...mazo("c"), cover: "javascript:alert(1)" };
+  const p = abrir({ datos: con(a, b, c) });
+  p.usar("save()");
+  assert.deepEqual(guardado(p.datos).decks.map(d => d.cover), [undefined, foto, undefined]);
+  assert.deepEqual(p.plano("db.decks.map(deckCover)"), [otra, foto, null]);   // automática: primero un Pokémon especial
+  assert.equal(p.plano(`normalizeDeck(${JSON.stringify(b)}, null, [])`).cover, foto);
+  assert.deepEqual(p.plano(`(() => { const avisos = []; normalizeDeck(${JSON.stringify({ ...a, cover: foto })}, null, avisos); return avisos; })()`), []);
+});
+
+test("importar y reemplazar: conserva notas e imagen, y si ese mazo ya no existe entra como nuevo", () => {
+  const foto = "https://assets.tcgdex.net/en/sv/sv01/001", p = abrir({ datos: con({ ...mazo("a"), notes: "mis notas", cover: foto }, mazo("b")) });
+  const poner = (d, donde) => p.usar(`placeDeck(${JSON.stringify(d)}, "${donde}")`);
+  poner({ ...mazo("lista", carta("x", "Mew")), _ask: true, _new: { name: "NO", notes: "NO" } }, "replace:a");
+  assert.deepEqual(p.plano("db.decks[0]"), { ...mazo("a", carta("x", "Mew")), name: "LISTA", notes: "mis notas", cover: foto });
+  poner(mazo("c"), "replace:borrado");
+  poner({ ...mazo("d", carta("x", "Mew", 2)), _new: { name: "NO" } }, "merge:b");
+  poner({ ...mazo("e"), _new: { name: "Otro" } }, "new");
+  assert.deepEqual(p.plano("db.decks.map(d => [d.id, d.name, d.cards.length])"), [["a", "LISTA", 1], ["b", "B", 1], ["c", "C", 0], ["e", "Otro", 0]]);
+});

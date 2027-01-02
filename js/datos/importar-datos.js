@@ -28,7 +28,7 @@ const K = {
 };
 const CARD_KEYS = new Set([...K.name, ...K.set, ...K.number, ...K.qty, ...K.have, ...K.note, ...K.price, ...K.cat, "id", "uid", "settotal", "basicenergy", "image", "price", "variant",
   "status", "estado", "missing", "faltan", "line", "loose"]);   // estos los pone Exportar; al importar se calculan solos
-const DECK_KEYS = new Set([...K.deckName, ...K.deckNotes, ...K.cards, "id", "createdat", "updatedat"]);
+const DECK_KEYS = new Set([...K.deckName, ...K.deckNotes, ...K.cards, "id", "createdat", "updatedat", "cover"]);
 const SUGGEST = ["mazo", "notas", "cartas", "nombre", "numero", "set", "necesito", "tengo", "nota", "precio", "tipo", "cantidad", "copias",
   "deck", "notes", "cards", "name", "number", "need", "have", "note", "price", "type"];
 
@@ -122,7 +122,7 @@ function normalizeDeck(d, fallbackName, issues = []) {
   else list = raw;
   const cards = list.map((c, i) => normalizeCard(c, i, issues)).filter(Boolean);
   return { id: text(d.id) || slug(name) + "-" + uid().slice(0, 4), name, notes: String(pick(d, ...K.deckNotes) ?? ""),
-    createdAt: text(d.createdAt) || new Date().toISOString(), updatedAt: new Date().toISOString(), cards };
+    createdAt: text(d.createdAt) || new Date().toISOString(), updatedAt: new Date().toISOString(), ...(isCover(d.cover) ? { cover: d.cover } : {}), cards };
 }
 
 // Saca la lista de mazos de lo que venga en el JSON

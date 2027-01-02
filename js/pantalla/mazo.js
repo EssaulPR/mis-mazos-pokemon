@@ -10,14 +10,17 @@ function setTag(cardId, own = "", short = false) {
 }
 
 function renderSide() {
-  $("#deckList").innerHTML = db.decks.map(d => {
+  const tpl = document.createElement("template");   // se cambia solo lo distinto, para que las imágenes no parpadeen
+  tpl.innerHTML = db.decks.map(d => {
     const s = deckStats(d);
     return `<li class="deck-item ${d.id === ui.current && ui.view === "deck" ? "active" : ""}" data-deck="${esc(d.id)}">
-      <b>${esc(d.name)}</b>
+      ${coverBox(d)}
+      <div class="deck-info"><b>${esc(d.name)}</b>
       <div class="bar"><i style="width:${s.pct}%"></i></div>
-      <small>${s.need < DECK_SIZE ? t("sideShort", { h: s.have, n: s.need }) : t("sideStats", { h: s.have, n: s.need, m: fmt(s.miss$) })}</small>
+      <small>${s.need < DECK_SIZE ? t("sideShort", { h: s.have, n: s.need }) : t("sideStats", { h: s.have, n: s.need, m: fmt(s.miss$) })}</small></div>
     </li>`;
   }).join("") || `<li class="side-empty">${t("sideEmpty")}</li>`;
+  patchChildren($("#deckList"), tpl.content);
   $("#btnShopping").classList.toggle("on", ui.view === "shop");
 }
 
@@ -116,12 +119,13 @@ function renderDeck() {
   <section class="deck-head">
     <div class="title-row">
       <input class="deck-name" id="deckName" value="${esc(d.name)}" aria-label="${esc(t("deckNameAria"))}">
+      <button class="btn sm" data-deck-act="cover">${t("coverBtn")}</button>
       <button class="btn sm" data-deck-act="dup">${t("dup")}</button>
       <button class="btn sm" data-deck-act="export">${t("exportDeck")}</button>
       <button class="btn sm" data-deck-act="copy">${t("copyDeck")}</button>
       <button class="btn sm danger" data-deck-act="del">${t("delDeck")}</button>
     </div>
-    <textarea class="notes" id="deckNotes" rows="2" placeholder="${esc(t("notesPh"))}">${esc(d.notes || "")}</textarea>
+    <textarea class="notes" id="deckNotes" rows="2" placeholder="${esc(t("notesPh"))}" aria-label="${esc(t("notesAria"))}">${esc(d.notes || "")}</textarea>
     <div class="stats">
       <div class="stat"><span>${t("statDeck")}</span><b>${t("ofN", { h: s.need, n: DECK_SIZE })}</b> <small>${t("cardsWord")}</small></div>
       <div class="stat"><span>${t("statHave")}</span><b>${t("ofN", { h: s.have, n: s.need })}</b></div>
@@ -198,6 +202,7 @@ $("#main").addEventListener("click", e => {
     c.id = slug(d.name) + "-" + uid().slice(0, 4); c.name = d.name + t("copySuffix"); c.cards.forEach(x => x.uid = uid());
     db.decks.push(c); ui.current = c.id; save(); render(); return;
   }
+  if (da === "cover") return openCover();
   if (da === "export") return openExport();
   if (da === "copy") return copy(deckText(d));
 

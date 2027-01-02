@@ -47,6 +47,7 @@ Lee este archivo primero. Resume qué es la página, cómo está hecho el códig
 | `js/datos/listas.js` | Lee una lista escrita por una persona |
 | `js/datos/buscar-cartas.js` | Encuentra cada carta de una lista importada |
 | `js/pantalla/mazo.js`, `compras.js` | El mazo abierto y la lista de compras |
+| `js/pantalla/portada.js` | La imagen de cada mazo en la lista y la ventana para elegirla |
 | `js/pantalla/buscador.js`, `carta.js` | Buscar carta, y editarla o cambiar su versión |
 | `js/pantalla/importar.js`, `exportar.js`, `archivo.js` | Importar, exportar y Guardado automático |
 | `js/pantalla/cabecera.js`, `avisos.js`, `ventanas.js`, `precios.js` | Textos fijos e idioma, avisos fijos, mensajes y preguntas, actualizar precios |
@@ -85,10 +86,12 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 - **Etapa 2, dividir el código**: `js/app.js` ya no existe; ahora son los archivos de la tabla.
 - **Marcar cartas sin que la página salte**: tocar + o − ya no vuelve a crear todo el mazo; solo cambia lo distinto.
 - **Nombre y descripción al importar**, cuando el mazo se crea como nuevo. La descripción se guarda en las notas del mazo.
+- **Imagen de cada mazo** en la lista: sale sola y se puede cambiar por cualquier carta del mazo.
+- **Segunda revisión del código** por un agente experto, sobre todo lo anterior; lo que encontró ya está corregido.
 
 ## En qué quedó (1 de enero de 2027)
 
-Todo lo anterior está publicado en `main`, con `?v=20270112`. No hay trabajo a medias. Lo siguiente, si se pide:
+En `main` está publicado `?v=20270112`. La imagen de cada mazo y la limpieza de la segunda revisión (`?v=20270113`) están en la rama de trabajo hasta que se aprueben. Lo siguiente, si se pide:
 
 1. Confirmar en el aparato de quien lleva el proyecto que ya no salta al tocar + o −. El salto no se pudo reproducir en Chrome de computadora; se corrigió la causa probable.
 2. La etapa 4 de PLAN.md (mejoras que no urgen) y el `?v=` automático de la etapa 3.
@@ -96,7 +99,9 @@ Todo lo anterior está publicado en `main`, con `?v=20270112`. No hay trabajo a 
 
 ## Cosas que conviene saber
 
-- En `mazo.js`, `renderDeck()` compara lo nuevo con lo que ya se ve y cambia solo lo distinto (`patch`). Después de tocar una carta se usa `renderAt(uid)`, que la deja en el mismo lugar de la pantalla. No volver a `main.innerHTML = …` para el mismo mazo: regresaría el salto.
+- En `mazo.js`, `renderDeck()` y `renderSide()` comparan lo nuevo con lo que ya se ve y cambian solo lo distinto (`patch`). Después de tocar una carta se usa `renderAt(uid)`, que la deja en el mismo lugar de la pantalla. No volver a `main.innerHTML = …` para el mismo mazo: regresaría el salto.
+- La imagen elegida se guarda en `cover`, un dato **opcional** del mazo con la dirección de la foto en TCGdex (`isCover` la revisa). Sin él, `deckCover()` escoge una: primero un Pokémon especial. No hizo falta migración.
+- Al reemplazar un mazo con una lista se conservan sus notas y su imagen, porque una lista no las trae.
 - En `importar.js`, lo que se escribe al importar vive en `d._new` y solo se aplica al crear un mazo nuevo (`nameNew`); al sumar a otro mazo o reemplazarlo no se usa. Todo lo que empieza con `_` se borra antes de guardar.
 - TCGdex no da la etapa de unas 900 cartas (casi todas GX); `catalogo.py` la deduce de la misma especie. Acierta cerca del 98 %.
 - La letra de regulación viene en `cartas.json`, quinto dato de cada expansión: un texto con una letra por carta, en el mismo orden (espacio = sin letra). Hay de la D a la J. TCGdex no la da en casi ninguna Energía básica ni en unas pocas cartas desde 2020. Cuando salga una letra después de la M, agregarla en `MARKS` de `data/catalogo.py` y `js/datos/catalogo.js`.

@@ -46,6 +46,11 @@ test("nombre y descripción al importar como mazo nuevo", () => {
   assert.deepEqual(nuevo({ notes: "" }), ["Leído", ""]);
 });
 
+test("con una letra quedan solo las expansiones que la tienen", () => {
+  const ids = m => p.plano(`(() => { catalog = { ids: ["a", "b"], marks: ["H"], mark: new Map([["a-1", "H"]]) }; const r = setsWithMark("${m}"); catalog = null; return r; })()`);
+  assert.deepEqual([ids("H"), ids("Z"), ids("")], [["a"], ["a", "b"], ["a", "b"]]);
+});
+
 test("JSON con errores comunes", () => {
   assert.equal(p.plano(`parseJsonFriendly('{mazo: "X", "cartas": [{"nombre":"Mew"},]}')`).data.mazo, "X");
   assert.ok(p.plano(`parseJsonFriendly('{"mazo": "X", "cartas": [')`).error);

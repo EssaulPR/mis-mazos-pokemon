@@ -34,11 +34,13 @@ function cleanCard(c) {
   const mp = numOr(c.manualPrice, null); if (mp == null || mp < 0) delete c.manualPrice; else c.manualPrice = mp;
   return c;
 }
+const isCover = v => typeof v === "string" && /^https:\/\/assets\.tcgdex\.net\/[\w./-]+$/.test(v);
 function cleanDeck(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return null;
   d.name = text(d.name).trim() || t("importedName");
   d.id = text(d.id) || slug(d.name) + "-" + uid().slice(0, 4);
   d.notes = text(d.notes);
+  if (!isCover(d.cover)) delete d.cover;   // opcional: la imagen elegida; sin ella se usa una automática
   const seen = new Set();
   d.cards = (Array.isArray(d.cards) ? d.cards : []).map(cleanCard).filter(Boolean);
   for (const c of d.cards) { if (seen.has(c.uid)) c.uid = uid(); seen.add(c.uid); }

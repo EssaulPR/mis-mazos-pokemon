@@ -218,7 +218,10 @@ $("#importPreview").addEventListener("input", e => {
   e.target.closest(".imp-deck").querySelector("header b").textContent = d._new.name?.trim() || d.name;
 });
 $("#importPreview").addEventListener("change", e => {
-  if (e.target.matches("[data-imp]")) e.target.closest(".imp-deck").querySelector(".imp-new").hidden = e.target.value !== "new";
+  if (!e.target.matches("[data-imp]")) return;
+  const box = e.target.closest(".imp-deck"), d = pending[+e.target.dataset.imp], isNew = e.target.value === "new";
+  box.querySelector(".imp-new").hidden = !isNew;
+  box.querySelector("header b").textContent = isNew && d._new?.name?.trim() || d.name;
 });
 function nameNew(d) {
   d.name = d._new?.name?.trim() || d.name;
@@ -237,27 +240,26 @@ function mergeInto(target, d) {
   touch(target);
 }
 
+// Pone un mazo leído donde se eligió: "new", "merge:id" o "replace:id". Si ese mazo ya no existe (se borró en otra pestaña), entra como nuevo
+function placeDeck(d, choice) {
+  if (choice === "new") nameNew(d);
+  d.cards = mergeRepeated(d.cards);
+  for (const o of [d, ...d.cards]) Object.keys(o).filter(k => k.startsWith("_")).forEach(k => delete o[k]);   // datos de paso, no se guardan
+  const k = db.decks.findIndex(x => x.id === choice.replace(/^(merge|replace):/, "")), old = db.decks[k];
+  if (old && choice.startsWith("merge:")) { mergeInto(old, d); ui.current = old.id; return t("impMerged", { name: old.name }); }
+  if (old && choice.startsWith("replace:")) {   // una lista no trae notas ni imagen: se quedan las que había
+    if (!d.notes) d.notes = old.notes;
+    if (!d.cover && old.cover) d.cover = old.cover;
+    d.id = ui.current = old.id; db.decks[k] = d;
+    return t("impReplaced", { name: d.name });
+  }
+  if (db.decks.some(x => x.id === d.id)) d.id = slug(d.name) + "-" + uid().slice(0, 4);
+  db.decks.push(d); ui.current = d.id;
+  return t("impNew", { name: d.name });
+}
+
 $("#importApply").onclick = () => {
-  let added = 0, replaced = 0, merged = 0; const msgs = [];
-  $("#importPreview").querySelectorAll("[data-imp]").forEach(sel => {
-    const d = pending[+sel.dataset.imp], v = sel.value;
-    d.cards = mergeRepeated(d.cards);
-    if (v === "new") nameNew(d);
-    delete d._first; delete d._ask; delete d._new;
-    d.cards.forEach(c => Object.keys(c).filter(k => k.startsWith("_")).forEach(k => delete c[k]));
-    if (v.startsWith("merge:")) {
-      const target = db.decks.find(x => x.id === v.slice(6));
-      if (target) { mergeInto(target, d); ui.current = target.id; merged++; msgs.push(t("impMerged", { name: target.name })); return; }
-    }
-    if (v.startsWith("replace:")) {
-      const id = v.slice(8), k = db.decks.findIndex(x => x.id === id);
-      d.id = id; db.decks[k] = d; replaced++; msgs.push(t("impReplaced", { name: d.name }));
-    } else {
-      if (db.decks.some(x => x.id === d.id)) d.id = slug(d.name) + "-" + uid().slice(0, 4);
-      db.decks.push(d); added++; msgs.push(t("impNew", { name: d.name }));
-    }
-    ui.current = d.id;
-  });
+  const msgs = [...$("#importPreview").querySelectorAll("[data-imp]")].map(sel => placeDeck(pending[+sel.dataset.imp], sel.value));
   ui.view = "deck"; ui.filter = "all"; save(); render();
   $("#dlgImport").close();
   toast(msgs.join(" · "), 3500);

@@ -1,6 +1,13 @@
 // Cuentas de un mazo y de la lista de compras, y los textos que se copian o exportan
 "use strict";
 
+// Imagen del mazo: la elegida o, si no hay, un Pokémon especial (ex, Mega…), otro Pokémon o cualquier carta con foto
+function deckCover(d) {
+  if (d.cover) return d.cover;
+  const cs = d.cards.filter(c => isCover(c.image)), pk = cs.filter(c => c.category === "pokemon");
+  return (pk.find(c => !isSpecial(c.name, "normal")) || pk[0] || cs[0])?.image || null;
+}
+
 /* ---------- render: lista de mazos ---------- */
 function deckStats(d) {
   let need = 0, have = 0, miss$ = 0, all$ = 0, have$ = 0, noPrice = 0;

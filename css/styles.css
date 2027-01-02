@@ -35,7 +35,7 @@ h1{font-size:1.2rem}
 .side-head{display:flex;justify-content:space-between;align-items:center}
 .side-head h2{font-size:1rem}
 .deck-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.deck-item{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;cursor:pointer;box-shadow:var(--shadow)}
+.deck-item{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;cursor:pointer;box-shadow:var(--shadow)}
 .deck-item.active{outline:3px solid var(--accent);border-color:#e0b000}
 .deck-item b{display:block}
 .deck-item small{color:var(--muted)}
@@ -46,7 +46,7 @@ h1{font-size:1.2rem}
 .empty{background:var(--panel);border:1px dashed var(--line);border-radius:var(--r);padding:40px;text-align:center;color:var(--muted)}
 .deck-head{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
 .title-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.deck-name{font-size:1.5rem;font-weight:800;border:1px solid transparent;background:transparent;border-radius:8px;padding:2px 6px;margin-left:-6px;flex:1;min-width:200px}
+.deck-name{font-size:1.5rem;font-weight:800;border:1px solid transparent;background:transparent;border-radius:8px;padding:2px 6px;margin-left:-6px;flex:1 1 100%;min-width:200px}   /* los botones van en su propio renglón */
 .deck-name:hover,.deck-name:focus{border-color:var(--line);outline:none}
 .notes{width:100%;border:1px solid var(--line);background:transparent;border-radius:10px;padding:8px 10px;resize:vertical;min-height:40px;color:var(--muted)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
@@ -313,7 +313,7 @@ h1{font-size:1.2rem}
 @media (max-width:820px){.top{position:static}}
 @media (max-width:480px){
   .results{grid-template-columns:1fr 1fr;gap:8px;padding-inline:12px}
-  .deck-name{flex-basis:100%;font-size:1.25rem}
+  .deck-name{font-size:1.25rem}
 }
 .foot{max-width:1300px;margin:0 auto;padding:0 20px 24px;font-size:.8rem;color:var(--muted)}
 .foot p{margin:0}
@@ -374,3 +374,13 @@ h1{font-size:1.2rem}
 .imp-new[hidden]{display:none}
 .imp-new label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
 .imp-new input,.imp-new textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit;font-size:1rem;resize:vertical}
+
+/* imagen de cada mazo */
+.deck-info{flex:1;min-width:0}
+.deck-info b{overflow-wrap:anywhere}
+.cover{flex:none;width:50px;height:70px;border-radius:5px;overflow:hidden;background:var(--bg);display:grid;place-items:center;font-size:1.3rem}
+.cover img{width:100%;height:100%;object-fit:cover}
+#coverHint{margin:12px 18px 0}
+.cover-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;padding:12px 18px 18px;max-height:65vh;overflow:auto}
+.cover-list:empty{padding:0 0 18px}
+.cover-list .pick-opt{width:auto}
