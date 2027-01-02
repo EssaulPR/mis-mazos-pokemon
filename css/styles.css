@@ -335,10 +335,12 @@ h1{font-size:1.2rem}
 #searchCount{margin:0 18px 4px}
 #filterHelp{margin:0 18px 8px}
 #searchCount:empty,#filterHelp:empty{display:none}
-.set-row{display:flex;gap:8px;align-items:center;padding:0 18px 10px}
+.set-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 18px 10px}
 .set-row .btn{white-space:nowrap;flex:none}
+.set-row .mark{display:flex;gap:6px;align-items:center;flex:none;font-size:.88rem;color:var(--muted)}
+.set-row .mark input{width:2.6em;padding:8px 4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:1rem;font-weight:700;text-align:center;text-transform:uppercase}
 .set-row[hidden]{display:none}
-.set-row select{flex:0 1 320px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.set-row select{flex:0 1 min(320px,62%);min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .pager{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:4px 18px 18px;font-size:.88rem}
 .pager:empty{display:none}
 .pager input{width:4.2em;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);text-align:center}

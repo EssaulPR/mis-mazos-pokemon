@@ -3,13 +3,14 @@
 
 /* ---------- buscador de cartas ---------- */
 const PAGE = 50;
-const NO_FILTERS = { kind: "", type: "", stage: "", special: "", set: "" };
+const NO_FILTERS = { kind: "", type: "", stage: "", special: "", set: "", mark: "" };
 let search = { list: [], page: 1, swap: null, f: { ...NO_FILTERS } };
 
 const energyType = name => energyName(name).replace(" Energy", "");
 function passes(c) {
-  const { kind, type, stage, special, set } = search.f, k = catalog?.kind.get(c.id) || "";
+  const { kind, type, stage, special, set, mark } = search.f, k = catalog?.kind.get(c.id) || "";
   if (set.startsWith("y:") ? yearOf(setIdOf(c.id)) !== set.slice(2) : set && setIdOf(c.id) !== set) return false;   // "y:2025" = todo ese año
+  if (mark && catalog?.mark.get(c.id) !== mark) return false;
   if (kind && !(k && KINDS[kind].includes(k[0]))) return false;
   if (stage && !k.includes(stage)) return false;
   if (special && !isSpecial(c.name, special)) return false;
@@ -33,11 +34,12 @@ function showFilters() {
   };
   row("#stageChips", "stage", "stageLabel", STAGES, "stage.");
   row("#specialChips", "special", "specialLabel", ["normal", ...Object.keys(SPECIALS).filter(k => k !== "rare")], "sp.");
-  $("#filterHelp").textContent = [f.stage && t("stageHelp." + f.stage), f.special && t("spHelp." + f.special)].filter(Boolean).join(" ");
+  $("#filterHelp").textContent = [f.stage && t("stageHelp." + f.stage), f.special && t("spHelp." + f.special), catalog.marks.includes(f.mark) && t("markHelp", { m: f.mark })].filter(Boolean).join(" ");
   const opt = (v, label) => `<option value="${esc(v)}" ${v === f.set ? "selected" : ""}>${esc(label)}</option>`;
   const years = [...new Set(catalog.ids.map(yearOf))];
   $("#setFilter").innerHTML = opt("", t("allSets")) + years.map(y => `<optgroup label="${esc(y || t("noYear"))}">${y ? opt("y:" + y, t("allYear", { y })) : ""}${
     catalog.ids.filter(id => yearOf(id) === y).map(id => opt(id, [setLabel(sets?.map[id]) || id, setCode(id)].filter(Boolean).join(" · "))).join("")}</optgroup>`).join("");
+  if ($("#markFilter").value !== f.mark) $("#markFilter").value = f.mark;
   $("#clearFilters").hidden = !Object.values(f).some(Boolean);
 }
 function setFilter(change) {
@@ -91,6 +93,7 @@ async function runSearch() {
     const withNum = n => plain(n) === plain(name) ? n : n + (num ? ` ${num}${total ? "/" + total : ""}` : "");   // el nombre está bien: lo que falla es el número
     return hint(`${like.length ? `<p>${t("didYouMean")} ${like.map(n => `<button type="button" class="btn sm" data-like="${esc(withNum(n))}">${esc(withNum(n))}</button>`).join(" ")}</p>` : ""}<p>${esc(t("notFound", { q }))}</p>`);
   }
+  if (search.f.mark && !catalog?.marks.includes(search.f.mark)) return hint(`<p>${esc(t("noMark", { m: search.f.mark, list: catalog?.marks.join(", ") || "—" }))}</p>`);
   if (!search.list.length) return hint(`<p>${esc(q ? t("filteredOut", { q, n: found.length }) : t("noneFilter"))}</p><p><button type="button" class="btn sm" data-clear>${t("clearFilters")}</button></p>`);
   showPage(1);
 }
@@ -151,6 +154,12 @@ $("#typeChips").addEventListener("click", e => { const b = e.target.closest("[da
 $("#stageChips").addEventListener("click", e => { const b = e.target.closest("[data-stage]"); if (b) setFilter({ stage: b.dataset.stage }); });
 $("#specialChips").addEventListener("click", e => { const b = e.target.closest("[data-special]"); if (b) setFilter({ special: b.dataset.special }); });
 $("#setFilter").addEventListener("change", e => setFilter({ set: e.target.value }));
+$("#markFilter").addEventListener("focus", e => e.target.select());
+$("#markFilter").addEventListener("input", e => {   // una sola letra, sin números ni signos; si se escribe otra, cambia
+  const m = e.target.value.replace(/[^a-z]/gi, "").slice(-1).toUpperCase();
+  e.target.value = m;
+  if (m !== search.f.mark) setFilter({ mark: m });
+});
 $("#clearFilters").onclick = () => setFilter({ ...NO_FILTERS });
 $("#searchInput").addEventListener("input", e => { if (!e.target.value && search.list.length !== catalog?.list.length) runSearch(); });   // al borrar lo escrito vuelven todas
 $("#searchResults").addEventListener("click", async e => {

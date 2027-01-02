@@ -50,3 +50,12 @@ test("JSON con errores comunes", () => {
   assert.equal(p.plano(`parseJsonFriendly('{mazo: "X", "cartas": [{"nombre":"Mew"},]}')`).data.mazo, "X");
   assert.ok(p.plano(`parseJsonFriendly('{"mazo": "X", "cartas": [')`).error);
 });
+
+test("letra de regulación: una por carta, y el filtro solo deja esa letra", () => {
+  const raw = JSON.parse(leer("js/cartas.json"));
+  for (const [id, x] of Object.entries(raw.sets)) assert.ok(x[4].length <= x[2].length && /^[A-Z ]*$/.test(x[4]), id);
+  const letra = (set, num) => { const x = raw.sets[set]; return x[4][x[2].findIndex(c => c[0] === num)]; };
+  assert.deepEqual([letra("me01", "131"), letra("sv08", "177"), letra("swsh1", "1")], ["I", "H", "D"]);
+  const pasa = m => p.plano(`(() => { catalog = { kind: new Map(), mark: new Map([["a-1", "H"]]) }; search.f = { ...NO_FILTERS, mark: "${m}" }; const r = ["a-1", "a-2"].map(id => passes({ id, name: "Mew" })); catalog = null; search.f = { ...NO_FILTERS }; return r; })()`);
+  assert.deepEqual([pasa("H"), pasa("I"), pasa("")], [[true, false], [false, false], [true, true]]);
+});

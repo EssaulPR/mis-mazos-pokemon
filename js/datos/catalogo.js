@@ -12,33 +12,36 @@ const SPECIALS = {
   rare: /V-UNION| BREAK$| LV\.X$| LEGEND$| Star$|[◇★☆]/,
 };
 const isSpecial = (name, k) => k === "normal" ? !Object.values(SPECIALS).some(r => r.test(name)) : SPECIALS[k].test(name);
-let catalogReady, catalog = null;   // catalog: { list, ids, kind: Map(carta → letra y tipos), date: Map(expansión → fecha de salida) }
+const MARKS = "HIJKLM";   // letras de regulación que puede traer una expansión que aún no está en cartas.json
+let catalogReady, catalog = null;   // catalog: { list, ids, kind: Map(carta → letra y tipos), mark: Map(carta → letra de regulación), marks: letras que hay, date: Map(expansión → fecha de salida) }
 async function fetchSet(id) {
   const q = x => getJSON(`${API}/cards?set.id=eq:${encodeURIComponent(id)}${x ? "&" + x : ""}`);
-  const [list, info] = await Promise.all([q(""), getJSON(`${API}/sets/${encodeURIComponent(id)}`).catch(() => ({}))]), kind = new Map();
+  const [list, info] = await Promise.all([q(""), getJSON(`${API}/sets/${encodeURIComponent(id)}`).catch(() => ({}))]), kind = new Map(), mark = new Map();
   if (!list.length) return null;
   const jobs = [...Object.entries(KIND_QUERY), ...Object.entries(TYPES).map(([k, v]) => ["p" + k, `category=Pokemon&types=${v}`]),
-    ...[["p0", "Basic"], ["p0", "Baby"], ["p1", "Stage1"], ["p2", "Stage2"]].map(([k, v]) => [k, `category=Pokemon&stage=eq:${v}`])], got = [];
+    ...[["p0", "Basic"], ["p0", "Baby"], ["p1", "Stage1"], ["p2", "Stage2"]].map(([k, v]) => [k, `category=Pokemon&stage=eq:${v}`]), ...[...MARKS].map(m => ["=" + m, `regulationMark=eq:${m}`])], got = [];
   await pool(jobs, 4, async ([, x], i) => { got[i] = await q(x); });
   jobs.forEach(([k], i) => got[i].forEach(c => {
+    if (k[0] === "=") return mark.set(c.id, k[1]);
     const old = kind.get(c.id);
     if (!old) kind.set(c.id, k); else if (k[0] === "p") kind.set(c.id, old + k[1]);
   }));
-  return { list, kind, date: info.releaseDate || "" };
+  return { list, kind, mark, date: info.releaseDate || "" };
 }
 const yearOf = setId => catalog?.date.get(setId)?.slice(0, 4) || "";
 function loadCatalog() {
   return catalogReady ||= (async () => {
     const [raw] = await Promise.all([getJSON("js/cartas.json?" + VERSION, 30000), setsReady]);
-    const bySet = new Map(), kind = new Map(), date = new Map(), newer = [];
-    for (const [id, [total, img, cards, released]] of Object.entries(raw.sets)) {
+    const bySet = new Map(), kind = new Map(), date = new Map(), mark = new Map(), newer = [];
+    for (const [id, [total, img, cards, released, marks = ""]] of Object.entries(raw.sets)) {
       date.set(id, released);
       const now = sets?.map[id]?.count;
       if (now > total) newer.push(id);   // a esa expansión le agregaron cartas
-      bySet.set(id, cards.map(([localId, n, k, pic]) => {
+      bySet.set(id, cards.map(([localId, n, k, pic], i) => {
         const c = { id: `${id}-${localId}`, localId, name: raw.names[n] };
         if (pic) c.image = pic === 1 ? `${img}/${localId}` : pic;
         kind.set(c.id, k);
+        if (marks[i] > " ") mark.set(c.id, marks[i]);
         return c;
       }));
     }
@@ -46,11 +49,11 @@ function loadCatalog() {
     const build = () => {
       const ids = [...bySet.keys()].filter(id => bySet.get(id).length)
         .sort((a, b) => (date.get(b) || "").localeCompare(date.get(a) || "") || (sets?.map[b]?.order ?? -1) - (sets?.map[a]?.order ?? -1));
-      catalog = { kind, date, ids, list: ids.flatMap(id => bySet.get(id)) };
+      catalog = { kind, date, mark, marks: [...new Set(mark.values())].sort(), ids, list: ids.flatMap(id => bySet.get(id)) };
     };
     await pool(newer.slice(0, 6), 2, async id => {
       const x = await fetchSet(id).catch(() => null); if (!x) return;
-      bySet.set(id, x.list); date.set(id, x.date || date.get(id) || ""); x.kind.forEach((v, k) => kind.set(k, v));
+      bySet.set(id, x.list); date.set(id, x.date || date.get(id) || ""); x.kind.forEach((v, k) => kind.set(k, v)); x.mark.forEach((v, k) => mark.set(k, v));
     });
     build();
   })().catch(e => { catalogReady = null; console.warn("catalog", e); });
