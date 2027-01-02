@@ -83,9 +83,21 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 - **Revisión del código** por un agente experto; de ahí salió PLAN.md.
 - **Etapa 1, proteger los mazos**: dos pestañas abiertas, datos dañados, navegador lleno o bloqueado, notas a medio escribir y archivos raros.
 - **Etapa 2, dividir el código**: `js/app.js` ya no existe; ahora son los archivos de la tabla.
+- **Marcar cartas sin que la página salte**: tocar + o − ya no vuelve a crear todo el mazo; solo cambia lo distinto.
+- **Nombre y descripción al importar**, cuando el mazo se crea como nuevo. La descripción se guarda en las notas del mazo.
+
+## En qué quedó (1 de enero de 2027)
+
+Todo lo anterior está publicado en `main`, con `?v=20270110`. No hay trabajo a medias. Lo siguiente, si se pide:
+
+1. Confirmar en el aparato de quien lleva el proyecto que ya no salta al tocar + o −. El salto no se pudo reproducir en Chrome de computadora; se corrigió la causa probable.
+2. La etapa 4 de PLAN.md (mejoras que no urgen) y el `?v=` automático de la etapa 3.
+3. Las pruebas de PENDIENTES.md, empezando por celular real.
 
 ## Cosas que conviene saber
 
+- En `mazo.js`, `renderDeck()` compara lo nuevo con lo que ya se ve y cambia solo lo distinto (`patch`). Después de tocar una carta se usa `renderAt(uid)`, que la deja en el mismo lugar de la pantalla. No volver a `main.innerHTML = …` para el mismo mazo: regresaría el salto.
+- En `importar.js`, lo que se escribe al importar vive en `d._new` y solo se aplica al crear un mazo nuevo (`nameNew`); al sumar a otro mazo o reemplazarlo no se usa. Todo lo que empieza con `_` se borra antes de guardar.
 - TCGdex no da la etapa de unas 900 cartas (casi todas GX); `catalogo.py` la deduce de la misma especie. Acierta cerca del 98 %.
 - Pokémon TCG Pocket se excluye: no son cartas de papel.
 - Si dos pestañas cambian **el mismo dato** de la misma carta, gana la última que guarda. Lo demás se junta.

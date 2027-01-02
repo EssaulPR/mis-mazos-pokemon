@@ -41,7 +41,7 @@ async function readImport(fileName, firstAs) {
   clearImportError();
   const raw = $("#importText").value.trim();
   if (!raw) return showImportError(t("pasteFirst"));
-  const base = fileName?.replace(/\.\w+$/, "");
+  const base = fileName?.replace(/\.\w+$/, ""), typed = firstAs && pending[0]?._new;   // lo que ya se escribió no se pierde al cambiar "es el nombre / es una carta"
   pending = []; pendingIssues = []; globalIssues = [];
   const looksJson = /^[[{“]/.test(raw);
   if (looksJson) {
@@ -78,6 +78,7 @@ async function readImport(fileName, firstAs) {
     pending = [normalizeDeck({ name: list.name || base || t("importedName"), cards: list.cards }, null, iss)];
     pending[0]._first = list.unsure && isCard ? { text: list.unsure, asName: list.asName } : null;
     pending[0]._ask = !list.saysHave;
+    if (typed) pending[0]._new = typed;
     pendingIssues = [iss];
   }
   const todo = pending.flatMap(d => d.cards).filter(c => !c.id || !c.image);
@@ -184,7 +185,7 @@ function showPreview(loading) {
     const fits = mine.filter(o => o.n + need <= 60), noFit = mine.filter(o => o.n + need > 60);
     return `<article class="imp-deck">
       <header>
-        <b>${esc(d.name)}</b>
+        <b>${esc(d._new?.name?.trim() || d.name)}</b>
         <span class="imp-pills">${importPills(d)}</span>
         <span class="grow"></span>
         ${!d.cards.length ? `<span class="pill bad">${t("cantImport")}</span>` : `<select data-imp="${i}">
@@ -193,6 +194,10 @@ function showPreview(loading) {
           ${exists ? `<optgroup label="${esc(t("replaceGroup"))}"><option value="replace:${esc(exists.id)}">${esc(t("replaceMine", { name: exists.name }))}</option></optgroup>` : ""}
         </select>`}
       </header>
+      ${d.cards.length ? `<div class="imp-new" data-new="${i}">
+        <label>${t("impName")}<input data-new-f="name" autocomplete="off" value="${esc(d._new?.name ?? d.name)}" placeholder="${esc(d.name)}"></label>
+        <label>${t("impDesc")}<textarea data-new-f="notes" rows="2" placeholder="${esc(t("notesPh"))}">${esc(d._new?.notes ?? d.notes)}</textarea></label>
+      </div>` : ""}
       ${d._first ? `<p class="imp-ask">${esc(t(d._first.asName ? "firstName" : "firstCard", { text: d._first.text }))} <button type="button" class="btn sm" data-first="${d._first.asName ? "card" : "name"}">${t(d._first.asName ? "firstToCard" : "firstToName")}</button></p>` : ""}
       ${d._ask && d.cards.length ? `<div class="imp-ask" data-own-deck="${i}">${t("ownQ")} <button type="button" class="btn sm" data-own="1">${t("ownYes")}</button><button type="button" class="btn sm on" data-own="0">${t("ownNo")}</button></div>` : ""}
       ${noFit.length && d.cards.length ? `<p class="hint fit-hint">${esc(t("noFitHint", { names: noFit.map(o => `“${o.x.name}” (${o.n})`).join(", "), b: need }))}</p>` : ""}
@@ -203,6 +208,21 @@ function showPreview(loading) {
   }).join("");
   $("#importPreview").querySelectorAll("[data-pick]").forEach(b => pickPrices.observe(b));
   $("#importApply").disabled = !pending.some(d => d.cards.length);
+}
+
+// Nombre y descripción: solo si el mazo se crea como nuevo. La descripción son las notas del mazo
+$("#importPreview").addEventListener("input", e => {
+  const f = e.target.dataset.newF; if (!f) return;
+  const d = pending[+e.target.closest("[data-new]").dataset.new];
+  d._new = { ...d._new, [f]: e.target.value };
+  e.target.closest(".imp-deck").querySelector("header b").textContent = d._new.name?.trim() || d.name;
+});
+$("#importPreview").addEventListener("change", e => {
+  if (e.target.matches("[data-imp]")) e.target.closest(".imp-deck").querySelector(".imp-new").hidden = e.target.value !== "new";
+});
+function nameNew(d) {
+  d.name = d._new?.name?.trim() || d.name;
+  d.notes = (d._new?.notes ?? d.notes).trim();
 }
 
 // Junta las cartas en un mazo: si la carta ya está, suma cuántas necesitas y cuántas tienes
@@ -222,7 +242,8 @@ $("#importApply").onclick = () => {
   $("#importPreview").querySelectorAll("[data-imp]").forEach(sel => {
     const d = pending[+sel.dataset.imp], v = sel.value;
     d.cards = mergeRepeated(d.cards);
-    delete d._first; delete d._ask;
+    if (v === "new") nameNew(d);
+    delete d._first; delete d._ask; delete d._new;
     d.cards.forEach(c => Object.keys(c).filter(k => k.startsWith("_")).forEach(k => delete c[k]));
     if (v.startsWith("merge:")) {
       const target = db.decks.find(x => x.id === v.slice(6));

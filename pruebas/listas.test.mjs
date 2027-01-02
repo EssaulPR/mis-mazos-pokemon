@@ -38,6 +38,14 @@ test("cuentas: sin precio, a mano, dólares, euros y más de las necesarias", ()
   assert.deepEqual([s.need, s.have, s.miss, s.miss$, s.all$, s.noPrice], [7, 2, 5, 47, 67, 2]);
 });
 
+test("nombre y descripción al importar como mazo nuevo", () => {
+  const nuevo = escrito => { const d = p.plano(`(() => { const d = { name: "Leído", notes: "de la copia", _new: ${JSON.stringify(escrito) ?? "undefined"} }; nameNew(d); return d; })()`); return [d.name, d.notes]; };
+  assert.deepEqual(nuevo(undefined), ["Leído", "de la copia"]);
+  assert.deepEqual(nuevo({ name: " Mi Mew ", notes: "Ataca rápido\n" }), ["Mi Mew", "Ataca rápido"]);
+  assert.deepEqual(nuevo({ name: "  " }), ["Leído", "de la copia"]);   // sin nombre se queda el que se leyó
+  assert.deepEqual(nuevo({ notes: "" }), ["Leído", ""]);
+});
+
 test("JSON con errores comunes", () => {
   assert.equal(p.plano(`parseJsonFriendly('{mazo: "X", "cartas": [{"nombre":"Mew"},]}')`).data.mazo, "X");
   assert.ok(p.plano(`parseJsonFriendly('{"mazo": "X", "cartas": [')`).error);
