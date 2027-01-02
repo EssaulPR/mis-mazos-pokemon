@@ -11,6 +11,7 @@ const API_ES = "https://api.tcgdex.net/v2/es";   // las mismas cartas con el nom
 const RATE_URL = "https://open.er-api.com/v6/latest/USD";
 const KEY = "mis-mazos-v1";
 const RATE_KEY = "mis-mazos-rates";
+const VERSION = document.currentScript?.src.split("?")[1] || "";   // la ?v= de index.html, para que los .json se renueven junto con el código
 const SETS_KEY = "mis-mazos-sets-2";
 const LANG_KEY = "mis-mazos-lang";
 const PRICE_MAX_AGE = 24 * 3600e3;   // precios: se refrescan solos si tienen más de 24 h
@@ -695,10 +696,10 @@ let search = { list: [], page: 1, swap: null, f: { ...NO_FILTERS } };
 const KINDS = { pokemon: "p", item: "ix", supporter: "s", stadium: "d", tool: "t", energy: "be" };   // letras que usa cartas.json
 const KIND_QUERY = { i: "trainerType=Item", t: "trainerType=Tool", s: "trainerType=Supporter", d: "trainerType=Stadium", x: "category=Trainer", b: "energyType=Normal", e: "category=Energy" };
 const TYPES = { G: "Grass", R: "Fire", W: "Water", L: "Lightning", P: "Psychic", F: "Fighting", D: "Darkness", M: "Metal", Y: "Fairy", N: "Dragon", C: "Colorless" };
-let catalogReady, catalog = null;   // catalog: { list, kind: Map(id → letra y tipos) }
+let catalogReady, catalog = null;   // catalog: { list, ids, kind: Map(carta → letra y tipos), date: Map(expansión → fecha de salida) }
 async function fetchSet(id) {
   const q = x => getJSON(`${API}/cards?set.id=eq:${encodeURIComponent(id)}${x ? "&" + x : ""}`);
-  const list = await q(""), kind = new Map();
+  const [list, info] = await Promise.all([q(""), getJSON(`${API}/sets/${encodeURIComponent(id)}`).catch(() => ({}))]), kind = new Map();
   if (!list.length) return null;
   const jobs = [...Object.entries(KIND_QUERY), ...Object.entries(TYPES).map(([k, v]) => ["p" + k, `category=Pokemon&types=${v}`])], got = [];
   await pool(jobs, 4, async ([, x], i) => { got[i] = await q(x); });
@@ -706,13 +707,15 @@ async function fetchSet(id) {
     const old = kind.get(c.id);
     if (!old) kind.set(c.id, k); else if (k[0] === "p") kind.set(c.id, old + k[1]);
   }));
-  return { list, kind };
+  return { list, kind, date: info.releaseDate || "" };
 }
+const yearOf = setId => catalog?.date.get(setId)?.slice(0, 4) || "";
 function loadCatalog() {
   return catalogReady ||= (async () => {
-    const [raw] = await Promise.all([getJSON("js/cartas.json", 30000), setsReady]);
-    const bySet = new Map(), kind = new Map(), newer = [];
-    for (const [id, [total, img, cards]] of Object.entries(raw.sets)) {
+    const [raw] = await Promise.all([getJSON("js/cartas.json?" + VERSION, 30000), setsReady]);
+    const bySet = new Map(), kind = new Map(), date = new Map(), newer = [];
+    for (const [id, [total, img, cards, released]] of Object.entries(raw.sets)) {
+      date.set(id, released);
       const now = sets?.map[id]?.count;
       if (now > total) newer.push(id);   // a esa expansión le agregaron cartas
       bySet.set(id, cards.map(([localId, n, k, pic]) => {
@@ -724,12 +727,13 @@ function loadCatalog() {
     }
     for (const [id, x] of Object.entries(sets?.map || {})) if (!raw.sets[id] && !x.pocket && x.count) newer.push(id);
     const build = () => {
-      const ids = [...bySet.keys()].filter(id => bySet.get(id).length).sort((a, b) => (sets?.map[b]?.order ?? -1) - (sets?.map[a]?.order ?? -1));
-      catalog = { kind, ids, list: ids.flatMap(id => bySet.get(id)) };
+      const ids = [...bySet.keys()].filter(id => bySet.get(id).length)
+        .sort((a, b) => (date.get(b) || "").localeCompare(date.get(a) || "") || (sets?.map[b]?.order ?? -1) - (sets?.map[a]?.order ?? -1));
+      catalog = { kind, date, ids, list: ids.flatMap(id => bySet.get(id)) };
     };
     await pool(newer.slice(0, 6), 2, async id => {
       const x = await fetchSet(id).catch(() => null); if (!x) return;
-      bySet.set(id, x.list); x.kind.forEach((v, k) => kind.set(k, v));
+      bySet.set(id, x.list); date.set(id, x.date || date.get(id) || ""); x.kind.forEach((v, k) => kind.set(k, v));
     });
     build();
   })().catch(e => { catalogReady = null; console.warn("catalog", e); });
@@ -737,7 +741,7 @@ function loadCatalog() {
 const energyType = name => energyName(name).replace(" Energy", "");
 function passes(c) {
   const { kind, type, set } = search.f, k = catalog?.kind.get(c.id) || "";
-  if (set && setIdOf(c.id) !== set) return false;
+  if (set.startsWith("y:") ? yearOf(setIdOf(c.id)) !== set.slice(2) : set && setIdOf(c.id) !== set) return false;   // "y:2025" = todo ese año
   if (kind && !(k && KINDS[kind].includes(k[0]))) return false;
   if (!type) return true;
   if (kind === "pokemon") return k.slice(1).includes(type);
@@ -753,7 +757,10 @@ function showFilters() {
   fill($("#kindChips"), chip("kind", "", !f.kind, t("fAll")) + Object.keys(KINDS).map(k => chip("kind", k, f.kind === k, t("kind." + k))).join(""));
   $("#typeChips").hidden = !types.length;
   fill($("#typeChips"), `<span>${t("typeLabel")}</span>` + chip("type", "", !f.type, t("fAll")) + types.map(k => chip("type", k, f.type === k, k === "special" ? t("special") : t("en." + TYPES[k]))).join(""));
-  $("#setFilter").innerHTML = `<option value="">${esc(t("allSets"))}</option>` + catalog.ids.map(id => `<option value="${esc(id)}" ${id === f.set ? "selected" : ""}>${esc([setLabel(sets?.map[id]) || id, setCode(id)].filter(Boolean).join(" · "))}</option>`).join("");
+  const opt = (v, label) => `<option value="${esc(v)}" ${v === f.set ? "selected" : ""}>${esc(label)}</option>`;
+  const years = [...new Set(catalog.ids.map(yearOf))];
+  $("#setFilter").innerHTML = opt("", t("allSets")) + years.map(y => `<optgroup label="${esc(y || t("noYear"))}">${y ? opt("y:" + y, t("allYear", { y })) : ""}${
+    catalog.ids.filter(id => yearOf(id) === y).map(id => opt(id, [setLabel(sets?.map[id]) || id, setCode(id)].filter(Boolean).join(" · "))).join("")}</optgroup>`).join("");
   $("#clearFilters").hidden = !(f.kind || f.type || f.set);
 }
 function setFilter(change) {
@@ -809,7 +816,7 @@ let namesReady;
 async function suggestNames(text) {
   const q = plain(text), max = q.length < 4 ? 0 : q.length < 7 ? 1 : 2;
   if (!max) return [];
-  namesReady ||= getJSON("js/nombres.json").then(l => l.map(n => [n, plain(n)])).catch(() => { namesReady = null; return []; });
+  namesReady ||= getJSON("js/nombres.json?" + VERSION).then(l => l.map(n => [n, plain(n)])).catch(() => { namesReady = null; return []; });
   const energies = Object.keys(ENERGIES).map(k => [`Energía ${LANGS.es["en." + k]}`, plain(`Energía ${LANGS.es["en." + k]}`)]);
   const seen = new Set();
   return [...energies, ...await namesReady].filter(([, p]) => Math.abs(p.length - q.length) <= max)
@@ -872,7 +879,8 @@ async function runSearch() {
     return hint(`<p>${esc(t("searchErr", { e: e.message }))}</p>`);
   }
   if (run !== searchRun) return;
-  search.list = found.filter(passes); search.page = 1;
+  const year = c => yearOf(setIdOf(c.id));
+  search.list = found.filter(passes).sort((a, b) => year(b).localeCompare(year(a)));   // por año; dentro de cada año queda el orden que traían
   if (!found.length) {
     const like = name ? await suggestNames(name) : [];
     if (run !== searchRun) return;
@@ -896,10 +904,15 @@ function showPage(page) {
   $("#searchCount").textContent = pages > 1 ? t("rangeOf", { a: num((page - 1) * PAGE + 1), b: num(Math.min(page * PAGE, n)), t: num(n) }) : t("cardsN", { n });
   const box = $("#searchResults");
   resPrices.disconnect();
+  const perYear = {};
+  if (catalog) for (const c of search.list) { const y = yearOf(setIdOf(c.id)); perYear[y] = (perYear[y] || 0) + 1; }
+  let last = null;
   box.innerHTML = search.list.slice((page - 1) * PAGE, page * PAGE).map(c => {
-    const si = setInfo(c.id);
+    const si = setInfo(c.id), y = yearOf(setIdOf(c.id));
+    const head = catalog && y !== last ? `<h4 class="year">${esc(y || t("noYear"))} <small>${t("cardsN", { n: num(perYear[y]) })}</small></h4>` : "";
+    last = y;
     const nl = si.total && /^\d+$/.test(c.localId) ? `${c.localId}/${String(si.total).padStart(3, "0")}` : c.localId;
-    return `<button class="res" data-id="${esc(c.id)}">
+    return `${head}<button class="res" data-id="${esc(c.id)}">
       <div class="img">${c.image ? `<img loading="lazy" src="${esc(c.image)}/low.webp" alt="">` : t("noPhoto")}</div>
       <b>${esc(cardLabel(c.name))}</b><small>${esc(nl)}</small>
       ${setTag(c.id)}

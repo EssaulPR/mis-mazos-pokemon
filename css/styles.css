@@ -359,3 +359,6 @@ h1{font-size:1.2rem}
   .shop-deck .mini{width:30px}
   .shop-deck .set-tag{font-size:.72rem}
 }
+.results .year{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;margin:8px 0 0;padding-bottom:4px;border-bottom:2px solid var(--accent);font-size:1.05rem}
+.results .year:first-child{margin-top:0}
+.results .year small{font-size:.78rem;font-weight:400;color:var(--muted)}

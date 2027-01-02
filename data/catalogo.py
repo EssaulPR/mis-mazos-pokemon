@@ -43,10 +43,12 @@ for c in en:
     if img: row.append(1 if (base, last) == (o["img"], c["localId"]) else img)
     assert c["id"] == f'{s}-{c["localId"]}', c
     o["cards"].append(row)
+with ThreadPoolExecutor(8) as ex:   # la fecha de salida solo viene en el detalle de cada expansión
+    date = dict(ex.map(lambda s: (s["id"], get(f"en/sets/{s['id']}").get("releaseDate") or ""), [s for s in sets if s["id"] not in pocket]))
 total = {s["id"]: s["cardCount"]["total"] for s in sets}
 for s in total:   # TCGdex anuncia algunas expansiones sin cartas: se anotan para que la página no las pida cada vez
     if s not in pocket: by_set.setdefault(s, {"img": "", "cards": []})
-save("cartas.json", {"names": list(names), "sets": {s: [total.get(s, 0), o["img"], o["cards"]] for s, o in by_set.items()}})
+save("cartas.json", {"names": list(names), "sets": {s: [total.get(s, 0), o["img"], o["cards"], date.get(s, "")] for s, o in by_set.items()}})
 
 count = Counter(c["name"].strip() for c in en + es if set_of(c) not in pocket)
 save("nombres.json", [n for n, _ in sorted(count.items(), key=lambda x: (-x[1], x[0]))])
