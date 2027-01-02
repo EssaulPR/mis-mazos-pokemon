@@ -18,4 +18,4 @@ Parte que nadie ha probado a fondo: “Guardado automático” escribiendo un ar
 
 - Usuario nuevo, dos veces. Lo que encontró ya está corregido.
 - Automáticas: `node --test "pruebas/*.test.mjs"`. Revisan guardar y abrir mazos, dos pestañas, datos dañados, leer listas, exportar e importar, cuentas, textos en los dos idiomas y el orden del código. Correrlas antes de publicar.
-- En el navegador, tamaño de celular y de computadora: “Actualizar precios”, “Duplicar”, “Borrar” mazo, “Quitar ejemplo”, importar un archivo, buscar, filtrar, agregar, editar y cambiar versión; tocar + y − en todas las cartas de un mazo; nombre y descripción al importar (lista, copia con varios mazos, sumar a otro mazo); elegir la imagen de un mazo.
+- En el navegador, tamaño de celular y de computadora: “Actualizar precios”, “Duplicar”, “Borrar” mazo, “Quitar ejemplo”, importar un archivo, buscar, filtrar, agregar, editar y cambiar versión; tocar + y − en todas las cartas de un mazo; nombre y descripción al importar (lista, copia con varios mazos, sumar a otro mazo); elegir la imagen de un mazo, entre sus cartas o con el buscador.

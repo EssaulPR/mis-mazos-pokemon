@@ -63,37 +63,30 @@ function openSearch(swapCard = null, draft = null) {
   runSearch();
 }
 
+const likeButtons = like => like.length ? `<p>${t("didYouMean")} ${like.map(n => `<button type="button" class="btn sm" data-like="${esc(n)}">${esc(n)}</button>`).join(" ")}</p>` : "";
 let searchRun = 0;   // si se busca otra cosa antes de terminar, la anterior se descarta
 async function runSearch() {
   const q = $("#searchInput").value.trim(), run = ++searchRun;
-  const { name, num, total } = parseQuery(q);
   $("#searchPager").innerHTML = ""; $("#searchCount").textContent = "";
   $("#searchResults").innerHTML = Captura.html(t(catalog || q ? "searching" : "loadingCards"));
   const hint = html => { $("#searchResults").innerHTML = `<div class="hint no-res">${html}</div>`; };
   let found;
   try {
-    await Promise.all([setsReady, loadCatalog()]);
+    await loadCatalog();
     if (run !== searchRun) return;
     showFilters();
-    if (name) {
-      found = await apiSearch(name, num);
-      const exact = total ? found.filter(x => setInfo(x.id).total === total) : found;
-      if (exact.length) found = exact;
-    } else if (catalog) found = num ? catalog.list.filter(c => sameNum(c.localId, num) && (!total || setInfo(c.id).total === total)) : catalog.list;
-    else if (num && total) found = (await apiSearch("", num)).filter(x => setInfo(x.id).total === total);
-    else return hint(`<p>${esc(q ? t("onlyNumber", { q }) : t("catalogErr"))}</p>`);
+    found = await findCards(q);
   } catch (e) {
     if (run !== searchRun) return;
     return hint(`<p>${esc(t("searchErr", { e: e.message }))}</p>`);
   }
   if (run !== searchRun) return;
-  const year = c => yearOf(setIdOf(c.id));
-  search.list = found.filter(passes).sort((a, b) => year(b).localeCompare(year(a)));   // por año; dentro de cada año queda el orden que traían
+  if (!found) return hint(`<p>${esc(q ? t("onlyNumber", { q }) : t("catalogErr"))}</p>`);
+  search.list = found.filter(passes);
   if (!found.length) {
-    const like = name ? await suggestNames(name) : [];
+    const like = await likeQueries(q);
     if (run !== searchRun) return;
-    const withNum = n => plain(n) === plain(name) ? n : n + (num ? ` ${num}${total ? "/" + total : ""}` : "");   // el nombre está bien: lo que falla es el número
-    return hint(`${like.length ? `<p>${t("didYouMean")} ${like.map(n => `<button type="button" class="btn sm" data-like="${esc(withNum(n))}">${esc(withNum(n))}</button>`).join(" ")}</p>` : ""}<p>${esc(t("notFound", { q }))}</p>`);
+    return hint(`${likeButtons(like)}<p>${esc(t("notFound", { q }))}</p>`);
   }
   if (search.f.mark && !catalog?.marks.includes(search.f.mark)) return hint(`<p>${esc(t("noMark", { m: search.f.mark, list: catalog?.marks.join(", ") || "—" }))}</p>`);
   if (!search.list.length) return hint(`<p>${esc(q ? t("filteredOut", { q, n: found.length }) : t("noneFilter"))}</p><p><button type="button" class="btn sm" data-clear>${t("clearFilters")}</button></p>`);

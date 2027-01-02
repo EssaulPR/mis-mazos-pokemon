@@ -64,3 +64,17 @@ test("letra de regulación: una por carta, y el filtro solo deja esa letra", () 
   const pasa = m => p.plano(`(() => { catalog = { kind: new Map(), mark: new Map([["a-1", "H"]]) }; search.f = { ...NO_FILTERS, mark: "${m}" }; const r = ["a-1", "a-2"].map(id => passes({ id, name: "Mew" })); catalog = null; search.f = { ...NO_FILTERS }; return r; })()`);
   assert.deepEqual([pasa("H"), pasa("I"), pasa("")], [[true, false], [false, false], [true, true]]);
 });
+
+test("buscar con nombre, número o los dos: lo mismo para agregar cartas y para la imagen del mazo", async () => {
+  const q = abrir({ red: async url => ({ ok: true, json: async () => String(url).includes("name=Mew") ? [{ id: "a-2", localId: "2", name: "Mew" }, { id: "b-2", localId: "2", name: "Mew" }] : [] }) });
+  await q.usar("setsReady");
+  q.usar(`loadCatalog = async () => {}; sets = { map: { a: { total: 10 }, b: { total: 20 } } };
+    catalog = { list: [{ id: "a-1", localId: "1", name: "Pichu" }, { id: "b-1", localId: "1", name: "Eevee" }], date: new Map([["a", "2020-01-01"], ["b", "2024-01-01"]]) }`);
+  const ids = async t => { const r = await q.usar(`findCards(${JSON.stringify(t)})`); return r && Array.from(r, c => c.id); };
+  assert.deepEqual(await ids("Mew"), ["b-2", "a-2"]);      // las más nuevas primero
+  assert.deepEqual(await ids("Mew 2/10"), ["a-2"]);
+  assert.deepEqual(await ids("1/20"), ["b-1"]);
+  assert.deepEqual(await ids("1"), ["b-1", "a-1"]);
+  q.usar("catalog = null");
+  assert.equal(await ids("1"), null);                      // un número suelto no alcanza sin el catálogo
+});

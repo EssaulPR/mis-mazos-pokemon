@@ -45,7 +45,7 @@ Lee este archivo primero. Resume qué es la página, cómo está hecho el códig
 | `js/datos/cuentas.js` | Totales, avisos de las reglas, lista de compras y textos para copiar |
 | `js/datos/importar-datos.js` | Revisa una copia o un JSON |
 | `js/datos/listas.js` | Lee una lista escrita por una persona |
-| `js/datos/buscar-cartas.js` | Encuentra cada carta de una lista importada |
+| `js/datos/buscar-cartas.js` | Encuentra cada carta de una lista importada, y lo que se escribe en un buscador (`findCards`) |
 | `js/pantalla/mazo.js`, `compras.js` | El mazo abierto y la lista de compras |
 | `js/pantalla/portada.js` | La imagen de cada mazo en la lista y la ventana para elegirla |
 | `js/pantalla/buscador.js`, `carta.js` | Buscar carta, y editarla o cambiar su versión |
@@ -86,21 +86,22 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 - **Etapa 2, dividir el código**: `js/app.js` ya no existe; ahora son los archivos de la tabla.
 - **Marcar cartas sin que la página salte**: tocar + o − ya no vuelve a crear todo el mazo; solo cambia lo distinto.
 - **Nombre y descripción al importar**, cuando el mazo se crea como nuevo. La descripción se guarda en las notas del mazo.
-- **Imagen de cada mazo** en la lista: sale sola y se puede cambiar por cualquier carta del mazo.
+- **Imagen de cada mazo** en la lista: sale sola y se puede cambiar. La ventana tiene dos pestañas: “Del mazo” y “Buscar otra”, para usar cualquier carta aunque no esté en el mazo.
 - **Segunda revisión del código** por un agente experto, sobre todo lo anterior; lo que encontró ya está corregido.
 
 ## En qué quedó (1 de enero de 2027)
 
-Todo lo anterior está publicado en `main`, con `?v=20270113`. No hay trabajo a medias. Lo siguiente, si se pide:
+Todo lo anterior está publicado en `main`, con `?v=20270114`. No hay trabajo a medias. Lo siguiente, si se pide:
 
-1. Confirmar en el aparato de quien lleva el proyecto que ya no salta al tocar + o −. El salto no se pudo reproducir en Chrome de computadora; se corrigió la causa probable.
+1. Confirmar con quien lleva el proyecto que ya no salta al tocar + o −. Ya probó la página y le gustó, pero no mencionó el salto en particular; no se pudo reproducir en Chrome de computadora y se corrigió la causa probable.
 2. La etapa 4 de PLAN.md (mejoras que no urgen) y el `?v=` automático de la etapa 3.
 3. Las pruebas de PENDIENTES.md, empezando por celular real.
 
 ## Cosas que conviene saber
 
 - En `mazo.js`, `renderDeck()` y `renderSide()` comparan lo nuevo con lo que ya se ve y cambian solo lo distinto (`patch`). Después de tocar una carta se usa `renderAt(uid)`, que la deja en el mismo lugar de la pantalla. No volver a `main.innerHTML = …` para el mismo mazo: regresaría el salto.
-- La imagen elegida se guarda en `cover`, un dato **opcional** del mazo con la dirección de la foto en TCGdex (`isCover` la revisa). Sin él, `deckCover()` escoge una: primero un Pokémon especial. No hizo falta migración.
+- La imagen elegida se guarda en `cover`, un dato **opcional** del mazo con la dirección de la foto en TCGdex (`isCover` la revisa). Sin él, `deckCover()` escoge una: primero un Pokémon especial. No hizo falta migración. Elegir una imagen nunca cambia las cartas.
+- `findCards()` y `likeQueries()` los usan los dos buscadores, el de agregar cartas y el de la imagen. Un cambio ahí afecta a los dos.
 - Al reemplazar un mazo con una lista se conservan sus notas y su imagen, porque una lista no las trae.
 - En `importar.js`, lo que se escribe al importar vive en `d._new` y solo se aplica al crear un mazo nuevo (`nameNew`); al sumar a otro mazo o reemplazarlo no se usa. Todo lo que empieza con `_` se borra antes de guardar.
 - TCGdex no da la etapa de unas 900 cartas (casi todas GX); `catalogo.py` la deduce de la misma especie. Acierta cerca del 98 %.

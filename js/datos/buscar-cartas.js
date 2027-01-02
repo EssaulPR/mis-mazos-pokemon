@@ -70,3 +70,25 @@ async function completeCards(cards, onStep) {
     onStep();
   });
 }
+
+// Lo que escribe una persona en un buscador: nombre, número o los dos. Las más nuevas primero; null si es un número suelto y no alcanza
+async function findCards(q) {
+  const { name, num, total } = parseQuery(q), ofTotal = list => total ? list.filter(c => setInfo(c.id).total === total) : list;
+  await Promise.all([setsReady, loadCatalog()]);
+  let found;
+  if (name) {
+    found = await apiSearch(name, num);
+    const exact = ofTotal(found);
+    if (exact.length) found = exact;
+  } else if (catalog) found = num ? ofTotal(catalog.list.filter(c => sameNum(c.localId, num))) : catalog.list;
+  else if (num && total) found = ofTotal(await apiSearch("", num));
+  else return null;
+  const year = c => yearOf(setIdOf(c.id));
+  return [...found].sort((a, b) => year(b).localeCompare(year(a)));   // dentro de cada año queda el orden que traían
+}
+// "¿Quisiste decir…?" para un buscador, con el número que se escribió
+async function likeQueries(q) {
+  const { name, num, total } = parseQuery(q);
+  if (!name) return [];
+  return (await suggestNames(name)).map(n => plain(n) === plain(name) ? n : n + (num ? ` ${num}${total ? "/" + total : ""}` : ""));   // el nombre está bien: lo que falla es el número
+}

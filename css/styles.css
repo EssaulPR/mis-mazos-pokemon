@@ -380,7 +380,12 @@ h1{font-size:1.2rem}
 .deck-info b{overflow-wrap:anywhere}
 .cover{flex:none;width:50px;height:70px;border-radius:5px;overflow:hidden;background:var(--bg);display:grid;place-items:center;font-size:1.3rem}
 .cover img{width:100%;height:100%;object-fit:cover}
-#coverHint{margin:12px 18px 0}
-.cover-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;padding:12px 18px 18px;max-height:65vh;overflow:auto}
-.cover-list:empty{padding:0 0 18px}
+#coverHint,#coverMsg{margin:12px 18px 0}
+#coverMsg p{margin:0 0 8px}
+.cover-tabs{padding:14px 18px 0}
+.cover-body{height:min(600px,62vh);overflow:auto}   /* mismo alto en las dos pestañas, para que la ventana no brinque */
+#coverMore{display:block;margin:0 auto 18px}
+#coverMore[hidden]{display:none}
+.cover-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;padding:12px 18px 18px}
+.cover-list:empty{display:none}
 .cover-list .pick-opt{width:auto}
