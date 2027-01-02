@@ -108,3 +108,6 @@ test("exportar las que faltan lleva solo las copias que faltan", () => {
   assert.equal(r("miss"), "Trainer: 1\n3 Ultra Ball MEG 131\n\nTotal Cards: 3");
   assert.equal(r("have"), "Trainer: 1\n2 Judge POR 76\n\nTotal Cards: 2");
 });
+test("color de cada letra: vale, sale pronto o ya salió", () => {
+  assert.deepEqual(p.plano(`["K", "J", "I", "H", "G", "D"].map(markLight)`), ["🟢", "🟢", "🟢", "🟡", "🔴", "🔴"]);
+});

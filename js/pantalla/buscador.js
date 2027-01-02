@@ -39,7 +39,7 @@ function showFilters() {
   const ids = setsWithMark(f.mark), years = [...new Set(ids.map(yearOf))];   // con una letra, solo los años y expansiones donde sale
   $("#setFilter").innerHTML = opt("", ids === catalog.ids ? t("allSets") : t("allSetsMark", { m: f.mark })) + years.map(y => `<optgroup label="${esc(y || t("noYear"))}">${y ? opt("y:" + y, t("allYear", { y })) : ""}${
     ids.filter(id => yearOf(id) === y).map(id => opt(id, [setLabel(sets?.map[id]) || id, setCode(id)].filter(Boolean).join(" · "))).join("")}</optgroup>`).join("");
-  $("#markFilter").innerHTML = opt("", t("allMarks"), f.mark) + catalog.marks.map(m => opt(m, m, f.mark)).join("");
+  $("#markFilter").innerHTML = opt("", t("allMarks"), f.mark) + catalog.marks.map(m => opt(m, `${markLight(m)} ${m}`, f.mark)).join("");
   $("#clearFilters").hidden = !Object.values(f).some(Boolean);
 }
 function setFilter(change) {

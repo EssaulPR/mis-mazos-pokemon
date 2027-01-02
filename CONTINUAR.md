@@ -80,7 +80,7 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 - Importar y exportar con **listas de texto**; el JSON sigue funcionando por dentro. También en el formato de **Pokémon TCG Live**, que es el del ejemplo de Importar. Exportar solo usa ese formato; “Copiar mazo completo” sí dice cuántas se tienen (`1/2 Mew ex`).
 - Al importar se marca qué cartas ya se tienen, todas de una vez o tocando cada una.
 - Mejoras y correcciones de dos pruebas de usuario nuevo.
-- **Buscador**: todas las cartas en páginas de 50, búsqueda por nombre o número, filtros por clase de carta, tipo, etapa (Básico, Fase 1, Fase 2), clase (ex, Mega, V, VMAX, VSTAR, GX…), expansión y letra de regulación (una lista con las letras que hay y “Todas”, y un botón “i” que la explica en un globo flotante; al elegir una, el filtro de expansión vuelve a “Todas las expansiones con H” y muestra solo los años y expansiones donde sale); resultados y expansiones separados por año.
+- **Buscador**: todas las cartas en páginas de 50, búsqueda por nombre o número, filtros por clase de carta, tipo, etapa (Básico, Fase 1, Fase 2), clase (ex, Mega, V, VMAX, VSTAR, GX…), expansión y letra de regulación (una lista con “Todas” y las letras que hay, de nueva a vieja y con color según valgan en Estándar, y un botón “i” que la explica en un globo flotante; al elegir una, el filtro de expansión vuelve a “Todas las expansiones con H” y muestra solo los años y expansiones donde sale); resultados y expansiones separados por año.
 - La **expansión** se ve en cada carta.
 - **Revisión del código** por un agente experto; de ahí salió PLAN.md.
 - **Etapa 1, proteger los mazos**: dos pestañas abiertas, datos dañados, navegador lleno o bloqueado, notas a medio escribir y archivos raros.
@@ -92,7 +92,7 @@ Cuando salga una expansión: correr `python data/catalogo.py` y, si trae siglas 
 
 ## En qué quedó (1 de enero de 2027)
 
-Todo lo anterior está publicado en `main`, con `?v=20270116`. No hay trabajo a medias. Lo siguiente, si se pide:
+Todo lo anterior está en la rama de trabajo, con `?v=20270117`. En `main` está `?v=20270116`: falta publicar el orden y el color de las letras. Lo siguiente, si se pide:
 
 1. Confirmar con quien lleva el proyecto que ya no salta al tocar + o −. Ya probó la página y le gustó, pero no mencionó el salto en particular; no se pudo reproducir en Chrome de computadora y se corrigió la causa probable.
 2. La etapa 4 de PLAN.md (mejoras que no urgen) y el `?v=` automático de la etapa 3.
@@ -100,6 +100,7 @@ Todo lo anterior está publicado en `main`, con `?v=20270116`. No hay trabajo a 
 
 ## Cosas que conviene saber
 
+- **Cada año hay que cambiar una letra:** `OLDEST_LEGAL` en `js/datos/catalogo.js` es la letra más vieja que vale en Estándar (sale 🟡; las anteriores 🔴, las siguientes 🟢). Desde el 10 de abril de 2026 valen H, I y J. Cuando salga la H, se pone `"I"`. Al 1 de enero de 2027 no había fecha oficial; los últimos dos cambios fueron en abril.
 - `liveDeck()` (en `cuentas.js`) escribe la lista como Pokémon TCG Live: en inglés, siglas de `siglas.js`, número sin ceros y, junto a cada título, cuántas cartas **distintas** hay. `pruebas/lista-live.txt` es una exportación real del juego: leerla y volver a exportarla debe dar el mismo texto.
 - Las siglas de las promos salen como `PR-SV`; no se ha comprobado con el juego.
 - En `mazo.js`, `renderDeck()` y `renderSide()` comparan lo nuevo con lo que ya se ve y cambian solo lo distinto (`patch`). Después de tocar una carta se usa `renderAt(uid)`, que la deja en el mismo lugar de la pantalla. No volver a `main.innerHTML = …` para el mismo mazo: regresaría el salto.

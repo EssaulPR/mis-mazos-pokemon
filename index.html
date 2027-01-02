@@ -9,7 +9,7 @@
 <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icono-180.png">
 <!-- al publicar cambios, sube el número de ?v= para que nadie mezcle archivos nuevos con viejos -->
-<link rel="stylesheet" href="css/styles.css?v=20270116">
+<link rel="stylesheet" href="css/styles.css?v=20270117">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true"></div>
@@ -72,7 +72,7 @@
         <label for="markFilter" data-i18n="markLabel">Letra</label>
         <select id="markFilter"></select>
         <button type="button" class="info" id="markInfo" aria-expanded="false" aria-controls="markHelp" data-i18n-aria="markAria" aria-label="Qué es la letra">i</button>
-        <p id="markHelp" role="status" data-i18n="markHelp" hidden></p>
+        <div id="markHelp" role="status" data-i18n-html="markHelpHtml" hidden></div>
       </div>
       <button type="button" class="btn sm" id="clearFilters" data-i18n="clearFilters" hidden>Quitar filtros</button>
     </div>
@@ -226,32 +226,32 @@
 
 <div id="toast" popover="manual" class="toast" role="status" aria-live="polite"></div>
 
-<script src="js/i18n.js?v=20270116"></script>
-<script src="js/ejemplo.js?v=20270116"></script>
-<script src="js/siglas.js?v=20270116"></script>
-<script src="js/captura.js?v=20270116"></script>
+<script src="js/i18n.js?v=20270117"></script>
+<script src="js/ejemplo.js?v=20270117"></script>
+<script src="js/siglas.js?v=20270117"></script>
+<script src="js/captura.js?v=20270117"></script>
 <!-- primero datos/ (no tocan la pantalla), luego pantalla/, y al final arranque.js -->
-<script src="js/datos/base.js?v=20270116"></script>
-<script src="js/datos/idioma.js?v=20270116"></script>
-<script src="js/datos/estado.js?v=20270116"></script>
-<script src="js/datos/tcgdex.js?v=20270116"></script>
-<script src="js/datos/catalogo.js?v=20270116"></script>
-<script src="js/datos/cuentas.js?v=20270116"></script>
-<script src="js/datos/importar-datos.js?v=20270116"></script>
-<script src="js/datos/listas.js?v=20270116"></script>
-<script src="js/datos/buscar-cartas.js?v=20270116"></script>
-<script src="js/pantalla/ventanas.js?v=20270116"></script>
-<script src="js/pantalla/avisos.js?v=20270116"></script>
-<script src="js/pantalla/cabecera.js?v=20270116"></script>
-<script src="js/pantalla/precios.js?v=20270116"></script>
-<script src="js/pantalla/mazo.js?v=20270116"></script>
-<script src="js/pantalla/portada.js?v=20270116"></script>
-<script src="js/pantalla/compras.js?v=20270116"></script>
-<script src="js/pantalla/exportar.js?v=20270116"></script>
-<script src="js/pantalla/buscador.js?v=20270116"></script>
-<script src="js/pantalla/carta.js?v=20270116"></script>
-<script src="js/pantalla/importar.js?v=20270116"></script>
-<script src="js/pantalla/archivo.js?v=20270116"></script>
-<script src="js/arranque.js?v=20270116"></script>
+<script src="js/datos/base.js?v=20270117"></script>
+<script src="js/datos/idioma.js?v=20270117"></script>
+<script src="js/datos/estado.js?v=20270117"></script>
+<script src="js/datos/tcgdex.js?v=20270117"></script>
+<script src="js/datos/catalogo.js?v=20270117"></script>
+<script src="js/datos/cuentas.js?v=20270117"></script>
+<script src="js/datos/importar-datos.js?v=20270117"></script>
+<script src="js/datos/listas.js?v=20270117"></script>
+<script src="js/datos/buscar-cartas.js?v=20270117"></script>
+<script src="js/pantalla/ventanas.js?v=20270117"></script>
+<script src="js/pantalla/avisos.js?v=20270117"></script>
+<script src="js/pantalla/cabecera.js?v=20270117"></script>
+<script src="js/pantalla/precios.js?v=20270117"></script>
+<script src="js/pantalla/mazo.js?v=20270117"></script>
+<script src="js/pantalla/portada.js?v=20270117"></script>
+<script src="js/pantalla/compras.js?v=20270117"></script>
+<script src="js/pantalla/exportar.js?v=20270117"></script>
+<script src="js/pantalla/buscador.js?v=20270117"></script>
+<script src="js/pantalla/carta.js?v=20270117"></script>
+<script src="js/pantalla/importar.js?v=20270117"></script>
+<script src="js/pantalla/archivo.js?v=20270117"></script>
+<script src="js/arranque.js?v=20270117"></script>
 </body>
 </html>
